@@ -419,8 +419,8 @@ def sabr_obj(x, *args):
     targets = args[4]
     weights = args[5]
     prices_ = generator_.price_straddles_ref(expiries_, strikes_, fwd_, params_)
-    return 10000.0 * metrics.rmsew(prices_, [targets], [weights])
-
+    # return 10000.0 * metrics.rmsew(prices_, [targets], [weights])
+    return 10000.0 * metrics.rmsew(prices_[0], targets, weights)
 
 if __name__ == "__main__":
     # Define model, number of samples and fit direction
