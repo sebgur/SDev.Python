@@ -52,16 +52,13 @@ exclude = ["sdevpy/thirdparty", "sdevpy/tests"]
 [tool.coverage.run]
 omit = [
     "sdevpy/**/__init__.py",
-    "sdevpy/tests/conftestpy",
+    "sdevpy/tests/*",
     "sdevpy/logger.py",
     "sdevpy/settings.py",
-    "sdevpy/utilities/constants.py",
     "sdevpy/utilities/pydotnet.py",
-    "sdevpy/utilities/clipboard.py",
-    "sdevpy/utilities/timer.py",
-    "sdevpy/tensorflow/*",
-    "sdevpy/machinelearning/*"
-]
+    "sdevpy/machinelearning/keras/*",
+    "sdevpy/tensorflow/*"
+    ]
 
 [tool.coverage.report]
 exclude_lines = [

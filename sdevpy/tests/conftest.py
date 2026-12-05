@@ -1,38 +1,16 @@
 from sdevpy.datapaths import (root_path, marketdata_path, calibdata_path, # noqa: F401
                               staticdata_path, dataset_path)
 
-# from pathlib import Path
+
+TF_TEST_FILES = {"test_keras.py"}  # TensorFlow/Keras tests, opt-in with --run-tf
 
 
-# def root_path() -> Path:
-#     """ Get test root path """
-#     path = Path(__file__).parent / "data"
-#     return path
+def pytest_addoption(parser):
+    parser.addoption("--run-tf", action="store_true", default=False,
+                     help="also run the TensorFlow/Keras tests (skipped by default)")
 
 
-# def marketdata_path() -> Path:
-#     """ Get test market data path """
-#     path = root_path() / "marketdata"
-#     return path
-
-
-# def calibdata_path() -> Path:
-#     """ Get test calibrated data path """
-#     path = root_path() / "calibdata"
-#     return path
-
-
-# def staticdata_path() -> Path:
-#     """ Get test static data path """
-#     path = root_path() / "staticdata"
-#     return path
-
-
-# def dataset_path() -> Path:
-#     """ Get test dataset path """
-#     path = root_path() / "datasets"
-#     return path
-
-
-# if __name__ == "__main__":
-#     print(marketdata_path())
+def pytest_ignore_collect(collection_path, config):
+    if collection_path.name in TF_TEST_FILES and not config.getoption("--run-tf"):
+        return True
+    return None
