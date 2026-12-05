@@ -211,7 +211,7 @@ copy styles from the previous report. Use only its classes:
 - `.cg` / `.ca` / `.cr` for green / amber / red change cells;
 - `.xf` for the xfail count badge in the status banner;
 - `.bar` containing a `<span>` with inline `width:P%` and `background` set to
-  #3fb950 (≥ 80%), #d29922 (≥ 50%) or #f85149 (< 50%) for coverage bars;
+  #3fb950 (≥ 90%), #d29922 (≥ 50% and < 90%) or #f85149 (< 50%) for coverage bars;
 - `<h2>` for section titles, plain `<table>`, `<pre>` for code/tracebacks (escape
   `<`, `>`, `&`), `<footer>` for the footer.
 
@@ -234,13 +234,15 @@ copy styles from the previous report. Use only its classes:
    run's timestamp, e.g. `Previous (05-Dec 08:57)`; no commit id. Colour the change
    cells: coverage % green if ≥ 0 else amber; failed/errors red if current > 0;
    others neutral.
-4. **Expected failures** (only if `xfails` is non-empty): `<h2>` titled
+4. **Top 10 files by untested lines** (table, in the script's order, i.e. most
+   untested lines first). Column headers exactly `File`, `Statements`, `Untested Lines`, `Coverage %`, in that order.
+   Render coverage % with a thin inline bar. Colour both the percentage text and the
+   bar by coverage: green (`.cg`, #3fb950) at 90% or above, amber (`.ca`, #d29922)
+   from 50% up to but excluding 90%, red (`.cr`, #f85149) below 50%.
+5. **Expected failures** (only if `xfails` is non-empty): `<h2>` titled
    `Expected failures (xfail)` and a table with headers `Test`, `Reason`, from
    `xfails`. Test names in amber (`.ca`). xfails never change the banner status;
    a strict xfail that unexpectedly passes is reported by pytest as a failure.
-5. **Top 10 files by untested lines** (table, in the script's order, i.e. most
-   untested lines first). Column headers exactly `File`, `Statements`, `Untested Lines`, `Coverage %`, in that order.
-   Render coverage % with a thin inline bar.
 6. **Failures** (only if any), one section per failure, most severe first:
 
    ### `tests/test_file.py::test_name`
