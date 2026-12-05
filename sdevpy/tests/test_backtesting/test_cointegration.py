@@ -7,6 +7,7 @@ from sdevpy.timeseries.cointegration import johansen_test, check_johansen_stats_
 from sdevpy.timeseries.cointegration import (
     norm_1st_eigvec, trace_stats, eigen_stats, coint_diagnostics
 )
+from sdevpy.timeseries.timeseriestools import create_position
 
 
 # Fixed seed — strong cointegration so results are deterministic
@@ -321,3 +322,59 @@ def test_cointegration_johansen_stats_fast_consistent_with_johansen_test():
     assert high_level["trace (10%)"] == trace_10
     assert high_level["eigen (5%)"]  == eigen_5
     assert high_level["eigen (10%)"] == eigen_10
+
+# ── coint_diagnostics end to end (no mocks) ───────────────────────────────────
+
+def make_fx_cointegrated(n=300, seed=7):
+    """ Two cointegrated FX spots under XXXUSD tickers (create_position needs them): EURUSD around 1.10, and
+        JPYUSD (inverted pair) tied to it with weight -0.006 """
+    rng = np.random.default_rng(seed)
+    eur = 1.10 + np.cumsum(rng.normal(0, 0.005, n))
+    jpy = 0.006 * eur + rng.normal(0, 1e-5, n)
+    dates = pd.date_range("2020-01-01", periods=n, freq="B")
+    return pd.DataFrame({"EURUSD Curncy": eur, "JPYUSD Curncy": jpy}, index=dates)
+
+
+@pytest.fixture(scope="module")
+def fx_diagnostics():
+    df = make_fx_cointegrated()
+    test = johansen_test(df)
+    return df, test, coint_diagnostics(test, df, verbose=False)
+
+
+def test_coint_diagnostics_end_to_end(fx_diagnostics):
+    df, test, res = fx_diagnostics
+    pd.testing.assert_series_equal(res['Johansen Series'], pd.Series(df.values @ test['weights'], index=df.index,
+                                                                     name='Series'))
+    assert res['Rounded weights'] == [round(w, 8) for w in test['weights']]
+    assert res['Rounded weights'][0] == 1.0 and res['Rounded weights'][1] == pytest.approx(-1 / 0.006, rel=1e-2)
+    assert res['PX_LAST'] == [round(df.iloc[-1, 0], 4), round(1 / df.iloc[-1, 1], 4)]  # JPY flipped to USDJPY
+    assert res['Half life'] > 0 and res['Series stdev'] > 0
+    assert res['1mio 1SD in USD'] == pytest.approx(1e6 * res['Series stdev'], rel=1e-15)
+    assert 0.0 <= res['RSI 14'] <= 100.0
+    for key in ('Trace (5%)', 'Eigen (5%)', 'Trace (10%)', 'Eigen (10%)'):
+        assert res[key] is test[key.lower()]
+    assert res['Trace (5%)'] and res['Eigen (5%)']
+
+
+def test_coint_diagnostics_trade_direction(fx_diagnostics):
+    """ Trades are the market-convention notionals, sold (sign flipped) when the basket is rich (zscore > 0) """
+    df, test, res = fx_diagnostics
+    position_df, usd = create_position(df, test['weights'])
+    sign = -1.0 if res['Current zscore'] > 0 else 1.0
+    expected = [round(sign * v, 4) for v in position_df['market convention notional']]
+    assert res['What you should trade'] == expected
+    assert res['What you should trade USD amount'] == pytest.approx(sign * usd, abs=1e-12)
+
+
+def test_coint_diagnostics_verbose(fx_diagnostics, capsys):
+    df, test, res = fx_diagnostics
+    verbose_res = coint_diagnostics(test, df, verbose=True)
+    out = capsys.readouterr().out
+    for line in ('Pass trace test (5%) = True', 'Pass eigen test (10%) = True',
+                 f"Half life = {round(res['Half life'], 3)}", f"Current zscore = {round(res['Current zscore'], 3)}",
+                 f"RSI 14 = {round(res['RSI 14'], 3)}", 'Const p-value = ', 'Series p-value = ', 'MR rate = '):
+        assert line in out
+    assert 'r<=1' in out and 'trace' in out and 'eigen' in out  # trace_stats / eigen_stats tables printed
+    assert 'JPYUSD Curncy' in out  # position table
+    assert verbose_res['What you should trade'] == res['What you should trade']

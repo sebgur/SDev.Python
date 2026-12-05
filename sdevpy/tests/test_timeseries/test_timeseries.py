@@ -1,9 +1,11 @@
 import numpy as np
 import pandas as pd
+import pytest
 from sdevpy.timeseries.timeseriestools import (
     compute_diff, min_max_return_x_days, min_max_return_x_days_in_sd,
     x_day_historical_returns, x_day_historical_returns_in_sd,
-    is_inverted_quote_bbg, weighted_series, last_daily_hist_normal_vol, daily_hist_normal_vol
+    is_inverted_quote_bbg, weighted_series, last_daily_hist_normal_vol, daily_hist_normal_vol,
+    create_position
 )
 
 
@@ -78,3 +80,55 @@ def test_last_daily_hist_normal_vol_positive():
     assert vol >= 0.0
     vol = daily_hist_normal_vol(s, period=5)
     assert len(vol) == len(s)
+
+
+def _fx_prices():
+    """ XXXUSD-style Bloomberg tickers: EUR and GBP are quoted XXX/USD, JPY and SGD are inverted (USD/XXX) """
+    idx = pd.date_range('2024-01-01', periods=3, freq='B')
+    return pd.DataFrame({'EURUSD': [1.08, 1.09, 1.10], 'JPYUSD': [0.0066, 0.0068, 0.0067],
+                         'GBPUSD': [1.25, 1.26, 1.27], 'SGDUSD': [0.74, 0.75, 0.745]}, index=idx)
+
+
+def test_is_inverted_quote_bbg_needs_usd():
+    with pytest.raises(ValueError, match="Unrecognized FX ticker"):
+        is_inverted_quote_bbg('EURGBP Curncy')
+
+
+@pytest.mark.xfail(strict=True, reason="is_inverted_quote_bbg takes key.split('USD')[0], which is '' for a USD-first "
+                                       "ticker (USDJPY): '' is reported as inverted instead of raising")
+def test_is_inverted_quote_bbg_usd_first_ticker_raises():
+    with pytest.raises(ValueError, match="Unrecognized FX ticker"):
+        is_inverted_quote_bbg('USDJPY Curncy')
+
+
+def test_create_position():
+    """ Inverted pairs: price flipped to USD/XXX, notional in USD = -last * weight. USD amount = -sum(w * last) """
+    df, weights = _fx_prices(), [1.0, 2.0, -0.5, 3.0]
+    res, usd = create_position(df, weights)
+    assert res.index.tolist() == ['EURUSD', 'JPYUSD', 'GBPUSD', 'SGDUSD']
+    assert res.columns.tolist() == ['weights', 'PX_LAST', 'market convention notional']
+    np.testing.assert_allclose(res['weights'], weights, rtol=0, atol=0)
+    np.testing.assert_allclose(res['PX_LAST'], [1.10, 1 / 0.0067, 1.27, 1 / 0.745], rtol=1e-15)
+    np.testing.assert_allclose(res['market convention notional'], [1.0, -2.0 * 0.0067, -0.5, -3.0 * 0.745],
+                               rtol=1e-15)
+    assert usd == pytest.approx(-np.dot(weights, df.iloc[-1].values), abs=1e-14)
+
+
+def test_create_position_does_not_modify_inputs():
+    df, weights = _fx_prices(), [1.0, 2.0, -0.5, 3.0]
+    before = df.copy()
+    create_position(df, weights)
+    pd.testing.assert_frame_equal(df, before)
+    assert weights == [1.0, 2.0, -0.5, 3.0]
+
+
+@pytest.mark.xfail(strict=True, reason="create_position builds weights_market_convention = np.array(weights): integer "
+                                       "weights give an int array, so -last * weight is truncated "
+                                       "(JPYUSD -0.0134 -> 0) and the USD amount is wrong")
+def test_create_position_integer_weights():
+    df = _fx_prices()
+    res_int, usd_int = create_position(df, [1, 2, -1, 3])
+    res_flt, usd_flt = create_position(df, [1.0, 2.0, -1.0, 3.0])
+    np.testing.assert_allclose(res_int['market convention notional'], res_flt['market convention notional'],
+                               rtol=1e-15)
+    assert usd_int == pytest.approx(usd_flt, abs=1e-14)

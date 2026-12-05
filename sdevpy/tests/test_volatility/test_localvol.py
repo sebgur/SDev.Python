@@ -2,6 +2,7 @@ import pytest
 import datetime as dt
 import numpy as np
 import numpy.typing as npt
+import json
 from sdevpy.pricingcontext import default_calibration_repository
 from sdevpy.volatility.localvol.localvol import InterpolatedParamLocalVol, MatrixLocalVol
 from sdevpy.volatility.impliedvol.models.biexp import BiExpSection
@@ -12,6 +13,9 @@ from sdevpy.volatility.localvol.lvsection_calib import LvObjectiveBuilder
 from sdevpy.pde import forwardpde as fpde
 from sdevpy.analytics import black
 from sdevpy.utilities.tools import isequal
+from sdevpy.utilities import dates
+from sdevpy.volatility.localvol.localvol import (ConstantLocalVol, FlatLocalVolSection, InterpolatedLocalVolSection,
+                                                 ParamLocalVolSection, VectorLocalVol, create_interpolated_section)
 
 
 ############### TEST HELPERS ######################################################################
@@ -319,15 +323,253 @@ def test_lv_bysections_dump_data_keys():
     assert set(data.keys()) == {'name', 'valdate', 'snapdate', 'sections'}
 
 
-if __name__ == "__main__":
-    test_lv_matrix_read()
-    # test_lv_bysections_builder_set_expiry_updates_slice_state()
-    # test_lv_bysections_builder_calculate_vols_has_correct_length_and_positive_values()
-    # test_calib_dupire()
-    # test_lv_by_section_values()
-    # test_lv_calib_black()
-    # test_lv_bymatrix_dump()
-    # test_lv_bymatrix_section_consistent_with_value()
-    # test_calib_dupire()
-    # test_dupire_impliedvol()
-    # test_dupire_pdf()
+##################### Time interpolation convention ###############################################
+def test_lv_section_lookup_is_lower_bound():
+    """ Section i covers [t_i, t_{i+1}): pillars pick their own section, times in between the lower one,
+        times outside the grid are clamped """
+    lv = VectorLocalVol([0.0, 0.5, 1.0], [0.1, 0.2, 0.3])
+    for t, vol in [(-1.0, 0.1), (0.0, 0.1), (0.25, 0.1), (0.5, 0.2), (0.5 - 1e-12, 0.2), (0.75, 0.2),
+                   (1.0, 0.3), (50.0, 0.3)]:
+        assert lv.section(t).vol == vol, t
+
+
+##################### LocalVol base: path variance / vol, ivol guess, dump ########################
+def test_lv_base_kwargs_defaults():
+    lv = ConstantLocalVol(0.2)
+    assert lv.valdate is None and lv.snapdate is None and lv.name == 'Unknown'
+    valdate = dt.datetime(2025, 12, 15)
+    lv = ConstantLocalVol(0.2, valdate=valdate, name='ABC')
+    assert lv.snapdate == valdate and lv.name == 'ABC'
+
+
+@pytest.mark.parametrize("t", [0.1, 1.0, 7.5])
+def test_lv_path_variance_constant(t):
+    lv = ConstantLocalVol(0.2)
+    logm = np.array([-0.5, 0.0, 0.5])
+    np.testing.assert_allclose(lv.path_variance(t, logm), 0.04 * t, rtol=1e-14)
+    np.testing.assert_allclose(lv.path_vol(t, logm), 0.2, rtol=1e-14)
+
+
+def test_lv_path_variance_piecewise_constant_is_exact():
+    """ With steps aligned on the pillars, the left-point rule integrates a piecewise constant LV exactly """
+    lv = VectorLocalVol([0.0, 1.0], [0.2, 0.3])
+    assert lv.path_variance(2.0, [0.0], n_steps=16)[0] == pytest.approx(0.04 + 0.09, rel=1e-14)
+    assert lv.path_vol(2.0, [0.0], n_steps=16)[0] == pytest.approx(np.sqrt(0.13 / 2.0), rel=1e-14)
+    assert lv.path_variance(1.0, [0.0], n_steps=4)[0] == pytest.approx(0.04, rel=1e-14)
+
+
+def test_lv_path_variance_left_point_rule():
+    """ Each step uses the LV at its start time, floored at INT_START_TIME """
+    lv = VectorLocalVol([0.0, 0.3], [0.2, 0.4])
+    # 2 steps of 0.5: [0, 0.5] uses t=1/365 -> 0.2, [0.5, 1.0] uses t=0.5 -> 0.4
+    assert lv.path_variance(1.0, 0.0, n_steps=2) == pytest.approx(0.5 * 0.04 + 0.5 * 0.16, rel=1e-14)
+    # 1 step: start time is floored to INT_START_TIME, which is before the 2nd pillar
+    assert lv.path_variance(1.0, 0.0, n_steps=1) == pytest.approx(0.04, rel=1e-14)
+
+
+def test_lv_path_variance_shape_follows_logm():
+    lv = make_mlv()
+    assert lv.path_variance(1.0, 0.1).shape == ()
+    assert lv.path_variance(1.0, [0.1]).shape == (1,)
+    assert lv.path_variance(1.0, np.zeros((2, 3))).shape == (2, 3)
+
+
+def test_lv_path_vol_matrix_between_section_vols():
+    lv = make_mlv()
+    t = 2.0
+    pv = lv.path_vol(t, [0.0])[0]
+    section_vols = [lv.value(ti, 0.0) for ti in T_GRID]
+    assert min(section_vols) <= pv <= max(section_vols)
+
+
+def test_lv_ivol_guess_flat():
+    assert ConstantLocalVol(0.2).ivol_guess(1.0) == pytest.approx(0.2, rel=1e-14)
+    assert ConstantLocalVol(2.0).ivol_guess(1.0) == 1.5  # Default cap
+    assert ConstantLocalVol(2.0).ivol_guess(1.0, cap=3.0) == pytest.approx(2.0, rel=1e-14)
+
+
+def test_lv_ivol_guess_takes_max_over_wings():
+    """ Skewed LV: the low-strike wing has the highest vol and drives the guess """
+    lv = make_mlv()  # 0.20 + 0.02 t - 0.05 logm, flat outside [-0.25, 0.25]
+    t = 1.0
+    atm = lv.path_vol(t, [0.0])[0]
+    stdev = 3.0 * atm * np.sqrt(t)
+    expected = max(lv.path_vol(t, [-stdev, stdev]).max(), atm)
+    assert lv.ivol_guess(t) == pytest.approx(expected, rel=1e-14)
+    assert lv.ivol_guess(t) > atm
+
+
+def test_lv_dump_to_file(tmp_path):
+    valdate = dt.datetime(2025, 12, 15, 10, 30, 0)
+    lv = ConstantLocalVol(0.2, valdate=valdate, name='ABC')
+    file = tmp_path / "lv.json"
+    lv.dump(file, indent=4)
+    assert json.loads(file.read_text()) == lv.dump_data()
+    assert '\n    "name"' in file.read_text()
+
+
+##################### ConstantLocalVol ############################################################
+def test_constant_lv_value_and_section():
+    lv = ConstantLocalVol(0.25)
+    np.testing.assert_array_equal(lv.value(3.0, np.array([-1.0, 0.0, 1.0])), 0.25)
+    assert lv.value(3.0, 0.0).shape == ()
+    section = lv.section(0.5)
+    assert isinstance(section, FlatLocalVolSection) and section.time == 100.0 and section.vol == 0.25
+
+
+def test_constant_lv_dump_data():
+    valdate, snapdate = dt.datetime(2025, 12, 15, 10, 30, 0), dt.datetime(2025, 12, 15, 17, 0, 0)
+    data = ConstantLocalVol(0.25, valdate=valdate, snapdate=snapdate, name='ABC').dump_data()
+    assert data == {'name': 'ABC', 'valdate': valdate.strftime(dates.DATETIME_FORMAT),
+                    'snapdate': snapdate.strftime(dates.DATETIME_FORMAT),
+                    'sections': [{'time': 100.0, 'model': 'flat', 'vol': 0.25}]}
+
+
+def test_constant_lv_dump_data_missing_dates():
+    with pytest.raises(ValueError, match="Cannot dump ConstantLocalVol: no valuation date"):
+        ConstantLocalVol(0.2).dump_data()
+    with pytest.raises(ValueError, match="Cannot dump ConstantLocalVol: no snap date"):
+        ConstantLocalVol(0.2, valdate=dt.datetime(2025, 12, 15), snapdate=None).dump_data()
+
+
+##################### VectorLocalVol / FlatLocalVolSection ########################################
+def test_flat_section():
+    section = FlatLocalVolSection(0.5, 0.3)
+    out = section.value(np.array([[-1.0, 0.0], [0.5, 2.0]]))
+    assert out.shape == (2, 2) and out.dtype == float
+    np.testing.assert_array_equal(out, 0.3)
+    assert section.dump() == {'time': 0.5, 'model': 'flat', 'vol': 0.3}
+
+
+def test_vector_lv_value_no_spot_dependence():
+    lv = VectorLocalVol([0.0, 1.0, 2.0], [0.2, 0.25, 0.3])
+    logm = np.linspace(-1.0, 1.0, 5)
+    np.testing.assert_array_equal(lv.value(1.5, logm), 0.25)
+
+
+def test_vector_lv_size_mismatch():
+    with pytest.raises(ValueError, match="Incompatible sizes between time grid and vol grid"):
+        VectorLocalVol([0.0, 1.0], [0.2])
+
+
+def test_vector_lv_update_vol():
+    lv = VectorLocalVol([0.0, 1.0, 2.0], [0.2, 0.25, 0.3])
+    lv.update_vol(1, 0.4)
+    assert [s.vol for s in lv.sections] == [0.2, 0.4, 0.3]
+    assert [s.time for s in lv.sections] == [0.0, 1.0, 2.0]
+    assert lv.value(1.5, 0.0) == 0.4
+
+
+def test_vector_lv_refresh_after_external_change():
+    lv = VectorLocalVol([0.0, 1.0], [0.2, 0.25])
+    lv.vol_grid[0] = 0.5
+    lv._refresh_sections()
+    assert lv.value(0.5, 0.0) == 0.5
+
+
+def test_vector_lv_refresh_size_mismatch():
+    lv = VectorLocalVol([0.0, 1.0], [0.2, 0.25])
+    lv.vol_grid.append(0.3)
+    with pytest.raises(ValueError, match="Incompatible sizes between new vol grid and existing time grid"):
+        lv._refresh_sections()
+
+
+def test_vector_lv_dump_data():
+    valdate = dt.datetime(2025, 12, 15)
+    data = VectorLocalVol([0.0, 1.0], [0.2, 0.25], valdate=valdate, name='ABC').dump_data()
+    assert data['name'] == 'ABC' and data['valdate'] == data['snapdate'] == valdate.strftime(dates.DATETIME_FORMAT)
+    assert data['sections'] == [{'time': 0.0, 'model': 'flat', 'vol': 0.2}, {'time': 1.0, 'model': 'flat', 'vol': 0.25}]
+
+
+def test_time_interpolated_lv_dump_data_missing_dates():
+    with pytest.raises(ValueError, match="Cannot dump TimeInterpolatedLocalVol: no valuation date"):
+        VectorLocalVol([0.0], [0.2]).dump_data()
+    with pytest.raises(ValueError, match="Cannot dump TimeInterpolatedLocalVol: no snap date"):
+        VectorLocalVol([0.0], [0.2], valdate=dt.datetime(2025, 12, 15), snapdate=None).dump_data()
+
+
+@pytest.mark.xfail(strict=True, reason="VectorLocalVol sorts its sections (and t_grid) by time but keeps "
+                   "vol_grid in input order, so with an unsorted t_grid _refresh_sections pairs sorted times "
+                   "with unsorted vols")
+def test_vector_lv_update_vol_unsorted_grid():
+    lv = VectorLocalVol([1.0, 0.0], [0.3, 0.2])
+    assert [s.vol for s in lv.sections] == [0.2, 0.3]  # Sorted correctly at construction
+    lv.update_vol(1, 0.5)  # Index in the sorted grid: the t=1.0 section
+    assert [s.vol for s in lv.sections] == [0.2, 0.5]
+
+
+##################### MatrixLocalVol / InterpolatedLocalVolSection ################################
+def test_lv_bymatrix_size_mismatch():
+    lm = make_logm_matrix()
+    with pytest.raises(ValueError, match="time grid and log-moneyness matrix"):
+        MatrixLocalVol(T_GRID, lm[:3], make_vol_matrix())
+    with pytest.raises(ValueError, match="time grid and vol matrix"):
+        MatrixLocalVol(T_GRID, lm, make_vol_matrix()[:3])
+
+
+def test_lv_bymatrix_linear_between_nodes():
+    lv = make_mlv(interpolation='linear')
+    assert all(s.interp_type == 'linear' for s in lv.sections)
+    logm = np.array([-0.225, -0.1, 0.05, 0.225])
+    np.testing.assert_allclose(lv.value(1.0, logm), lv_func_def(1.0, logm), rtol=1e-12)  # Linear in logm
+
+
+def test_lv_bymatrix_between_time_pillars_uses_lower_section():
+    lv = make_mlv()
+    np.testing.assert_allclose(lv.value(0.75, LOGM_GRID), lv_func_def(0.5, LOGM_GRID), rtol=1e-12)
+
+
+def test_interpolated_section_stores_floats_and_dumps():
+    section = InterpolatedLocalVolSection(0.5, [-1, 0, 1], [1, 2, 3], interpolation='linear')
+    assert section.logm_list.dtype == float and section.vol_list.dtype == float
+    assert section.dump() == {'time': 0.5, 'model': 'linear', 'logm': [-1.0, 0.0, 1.0], 'vol': [1.0, 2.0, 3.0]}
+    np.testing.assert_allclose(section.value(np.array([-5.0, -0.5, 0.25, 5.0])), [1.0, 1.5, 2.25, 3.0])
+
+
+def test_interpolated_section_default_is_cubicspline():
+    section = InterpolatedLocalVolSection(0.5, LOGM_GRID, lv_func_def(0.5, LOGM_GRID))
+    assert section.interp_type == 'cubicspline'
+
+
+@pytest.mark.parametrize("model", ['linear', 'cubicspline'])
+def test_create_interpolated_section_roundtrip(model):
+    original = InterpolatedLocalVolSection(1.0, LOGM_GRID, lv_func_def(1.0, LOGM_GRID) ** 2, interpolation=model)
+    data = original.dump()
+    rebuilt = create_interpolated_section(data['time'], data)
+    assert rebuilt.dump() == data
+    x = np.linspace(-0.4, 0.4, 17)
+    np.testing.assert_allclose(rebuilt.value(x), original.value(x), rtol=1e-14)
+
+
+def test_create_interpolated_section_default_model():
+    section = create_interpolated_section(1.0, {'logm': [-0.1, 0.0, 0.1], 'vol': [0.25, 0.2, 0.22]})
+    assert section.interp_type == 'cubicspline'
+
+
+##################### ParamLocalVolSection base ###################################################
+class _LinearSection(ParamLocalVolSection):
+    def __init__(self, time):
+        super().__init__(time, lambda t, x, p: p[0] + p[1] * np.asarray(x) * t)
+
+    def dump_params(self):
+        return {'a': self.params[0], 'b': self.params[1]}
+
+
+def test_param_section_base_behaviour():
+    section = _LinearSection(2.0)
+    assert section.params is None and section.model is None
+    assert section.check_params() == (True, 0.0)
+    assert section.constraints() is None
+    section.update_params(np.array([0.2, 0.1]))
+    np.testing.assert_allclose(section.value(np.array([-1.0, 0.0, 1.0])), [0.0, 0.2, 0.4])
+    assert section.dump() == {'time': 2.0, 'model': None, 'params': {'a': 0.2, 'b': 0.1}}
+
+
+def test_interpolated_param_lv_with_generic_sections():
+    lv = InterpolatedParamLocalVol([_LinearSection(t) for t in [1.0, 0.0]])
+    lv.update_params(0, np.array([0.2, 0.0]))
+    lv.update_params(1, np.array([0.3, 0.1]))
+    np.testing.assert_array_equal(lv.params(1), [0.3, 0.1])
+    assert lv.check_params(1) == (True, 0.0)
+    assert lv.value(0.5, 0.0) == pytest.approx(0.2)
+    assert lv.value(1.5, 1.0) == pytest.approx(0.4)

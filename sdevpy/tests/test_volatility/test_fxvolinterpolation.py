@@ -10,6 +10,7 @@ from sdevpy.conventions import fxconventions
 from sdevpy.conventions.fxconventions import fx_market_yearfraction
 from sdevpy.conventions.fxdates import fx_spot_date, fx_option_dates
 from sdevpy.volatility.fx.fxvolinterpolation import FxVolInterpolation, interpolation_from_fxvoldata
+from sdevpy.volatility.fx.fxdeltastrike import bs_delta
 
 
 PAIR = "USDJPY"
@@ -463,3 +464,118 @@ class TestFromCalibratedData:
         v = s.vol_at_moneyness(t[:, None], m[None, :])
         assert v.shape == (60, 40)
         assert np.all(np.isfinite(v)) and np.all(v > 0.0)
+
+class TestQueryValidation:
+    def test_empty_query_returns_empty(self):
+        s = _surface()
+        assert s.vol_at_moneyness(np.asarray([]), 0.0).shape == (0,)
+        assert s.vol_at_moneyness(np.zeros((0, 3)), 0.0).shape == (0, 3)
+
+    @pytest.mark.parametrize('expiry', [0.0, -0.5, VALDATE, dt.datetime(2025, 12, 1)])
+    def test_expiry_not_after_valuation_date_raises(self, expiry):
+        with pytest.raises(ValueError, match="Requested expiries must be strictly after the valuation date"):
+            _surface().vol_at_moneyness(expiry, 0.0)
+
+    def test_one_bad_expiry_in_a_vector_raises(self):
+        with pytest.raises(ValueError, match="strictly after the valuation date"):
+            _surface().vol_at_moneyness(np.asarray([0.5, 0.0, 1.0]), 0.0)
+
+
+class TestDeltaConventions:
+    @staticmethod
+    def _expiry_surface(tenor='1Y'):
+        data, s = TestDeltaQuotes._market_surface()
+        r = [x for x in data['tenor_reports'] if x['tenor'] == tenor][0]
+        return dt.datetime.strptime(r['expiry'], dts.DATETIME_FILE_FORMAT), s
+
+    def test_option_type_and_delta_sign_are_normalized(self):
+        expiry, s = self._expiry_surface()
+        put = float(np.ravel(s.strike_at_delta(expiry, 0.25, 'P'))[0])
+        call = float(np.ravel(s.strike_at_delta(expiry, 0.25, 'C'))[0])
+        for d, typ, ref in ((-0.25, 'P', put), (0.25, 'put', put), (-0.25, 'p', put), (0.25, 'Call', call),
+                            (-0.25, 'c', call)):
+            assert float(np.ravel(s.strike_at_delta(expiry, d, typ))[0]) == pytest.approx(ref, rel=1e-12)
+
+    @pytest.mark.parametrize('tenor', ['1Y', '2Y'])  # 1Y spot delta, 2Y forward delta (cutoff 1Y)
+    @pytest.mark.parametrize('d, typ', [(0.05, 'P'), (0.40, 'P'), (0.75, 'P'), (0.05, 'C'), (0.35, 'C')])
+    def test_solved_strike_reproduces_the_delta(self, tenor, d, typ):
+        """ Off-quote deltas: the strike's market delta, at the surface vol, must be the target """
+        expiry, s = self._expiry_surface(tenor)
+        k = float(np.ravel(s.strike_at_delta(expiry, d, typ))[0])
+        f, df_f = s._fwd_and_df_f(expiry)
+        t = s._to_times(expiry)
+        disc = df_f if expiry <= s.spot_delta_cutoff_date else 1.0
+        phi = 1.0 if typ == 'C' else -1.0
+        got = bs_delta(f, k, s.vol_at_strike(expiry, k), t, phi, disc, s.prem_adj)
+        assert float(got) == pytest.approx(phi * d, abs=1e-10)
+
+    def test_put_strikes_increase_with_delta(self):
+        expiry, s = self._expiry_surface()
+        k = s.strike_at_delta(np.asarray([expiry] * 4, dtype=object), [0.05, 0.25, 0.50, 0.75], 'P')
+        assert np.all(np.diff(k) > 0.0)
+
+
+class TestDeltaQuotesAboveTheForwardDelta:
+    """ USDJPY is premium-adjusted: call deltas above the at-the-forward delta (~0.47 at 1Y) are not
+        bracketed by the bisection and go through the fixed-point solve on strike_from_delta """
+    _REASON = ("strike_from_delta is only imported under `if __name__ == '__main__'` in fxvolinterpolation.py, "
+               "so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta")
+
+    @staticmethod
+    def _setup(tenor='1Y'):
+        expiry, s = TestDeltaConventions._expiry_surface(tenor)
+        f, df_f = s._fwd_and_df_f(expiry)
+        disc = df_f if expiry <= s.spot_delta_cutoff_date else 1.0
+        return expiry, s, f, s._to_times(expiry), disc
+
+    def test_low_call_delta_does_not_need_the_fixed_point(self):
+        expiry, s, f, _, _ = self._setup()
+        assert float(np.ravel(s.strike_at_delta(expiry, 0.45, 'C'))[0]) > 0.0
+
+    @pytest.mark.xfail(strict=True, raises=NameError, reason=_REASON)
+    @pytest.mark.parametrize('tenor', ['1Y', '2Y'])
+    @pytest.mark.parametrize('d', [0.48, 0.50, 0.60])
+    def test_high_call_delta_reproduces_the_delta(self, tenor, d):
+        expiry, s, f, t, disc = self._setup(tenor)
+        k = float(np.ravel(s.strike_at_delta(expiry, d, 'C'))[0])
+        assert k < f  # Premium-adjusted call delta peaks below the forward
+        got = bs_delta(f, k, s.vol_at_strike(expiry, k), t, 1.0, disc, True)
+        assert float(got) == pytest.approx(d, abs=1e-10)
+
+    @pytest.mark.xfail(strict=True, raises=NameError, reason=_REASON)
+    def test_double_root_preference(self):
+        expiry, s, f, t, disc = self._setup()
+        large = float(np.ravel(s.strike_at_delta(expiry, 0.48, 'C', double_root_preference='large'))[0])
+        small = float(np.ravel(s.strike_at_delta(expiry, 0.48, 'C', double_root_preference='small'))[0])
+        assert small < large < f
+        for k in (small, large):
+            assert float(bs_delta(f, k, s.vol_at_strike(expiry, k), t, 1.0, disc, True)) == pytest.approx(0.48,
+                                                                                                         abs=1e-10)
+
+    @pytest.mark.xfail(strict=True, raises=NameError, reason=_REASON)
+    def test_vector_mixes_bracketed_and_fixed_point_points(self):
+        expiry, s, _, _, _ = self._setup()
+        k = s.strike_at_delta(np.asarray([expiry, expiry], dtype=object), [0.25, 0.48], 'C')
+        assert k[0] == pytest.approx(float(np.ravel(s.strike_at_delta(expiry, 0.25, 'C'))[0]), rel=1e-12)
+        assert k[1] < k[0]
+
+    @pytest.mark.xfail(strict=True, raises=NameError, reason=_REASON)
+    def test_vol_at_high_call_delta_is_the_vol_at_its_strike(self):
+        expiry, s, _, _, _ = self._setup()
+        k = s.strike_at_delta(expiry, 0.55, 'C')
+        assert s.vol_at_delta(expiry, 0.55, 'C') == pytest.approx(s.vol_at_strike(expiry, k))
+
+    @pytest.mark.xfail(strict=True, raises=NameError, reason=_REASON)
+    def test_delta_above_the_cap_raises(self):
+        expiry, s, _, _, _ = self._setup()
+        with pytest.raises(ValueError, match="No strike matches delta 0.9000C.*capped at"):
+            s.strike_at_delta(expiry, 0.90, 'C')
+
+    @pytest.mark.xfail(strict=True, raises=NameError, reason=_REASON)
+    def test_fixed_point_non_convergence_raises(self):
+        expiry, s, _, _, _ = self._setup()
+        e = np.atleast_1d(np.asarray(expiry))
+        f, df_f = s._fwd_and_df_f(e)
+        with pytest.raises(RuntimeError, match="did not converge in 1 iterations"):
+            s._delta_strike_fixed_point(e, s._to_times(e), f, df_f, np.asarray([0.48]), np.asarray([True]), 'C',
+                                        'large', max_iter=1)
