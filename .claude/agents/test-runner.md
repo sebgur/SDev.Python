@@ -75,7 +75,7 @@ concise, skip basics.
 2. Run the summary script below exactly once per run (it appends to the history).
    Its JSON output is the source of every number in the report.
 3. If everything passes: final message is
-   `No problems, all N tests passed (S skipped). Coverage C% (Δ ±D pts). Runtime T s (±P%). TF tests included|excluded.`
+   `No problems, all N tests passed (S skipped, X xfailed). Coverage C% (Δ ±D pts). Runtime T s (±P%). TF tests included|excluded.`
    (omit the Δ / ±P parts when there is no previous value). Write the HTML report (without failure
    sections) and stop.
 4. For each failing or erroring test:
@@ -103,7 +103,7 @@ work = 'claude/scratch/test_runner'
 hist_path = 'claude/test_history.json'
 
 counts = dict(tests=0, failures=0, errors=0, skipped=0)
-runtime, cases = 0.0, []
+runtime, cases, xfails = 0.0, [], []
 for f in glob.glob(f'{work}/junit*.xml'):
     root = et.parse(f).getroot()
     for s in root.iter('testsuite'):
@@ -111,8 +111,14 @@ for f in glob.glob(f'{work}/junit*.xml'):
         for k in counts:
             counts[k] += int(s.get(k, 0))
     for tc in root.iter('testcase'):
-        cases.append(dict(test=f"{tc.get('classname')}::{tc.get('name')}", s=round(float(tc.get('time', 0)), 2)))
-counts['passed'] = counts['tests'] - counts['failures'] - counts['errors'] - counts['skipped']
+        name = f"{tc.get('classname')}::{tc.get('name')}"
+        cases.append(dict(test=name, s=round(float(tc.get('time', 0)), 2)))
+        sk = tc.find('skipped')
+        if sk is not None and sk.get('type') == 'pytest.xfail':
+            xfails.append(dict(test=name, reason=sk.get('message', '')))
+counts['xfailed'] = len(xfails)
+counts['skipped'] -= len(xfails)  # JUnit reports xfails as skips
+counts['passed'] = counts['tests'] - counts['failures'] - counts['errors'] - counts['skipped'] - counts['xfailed']
 
 files = json.load(open(f'{work}/coverage.json'))['files']
 rows = []
@@ -154,8 +160,8 @@ else:
 
 delta = None
 if prev is not None:
-    delta = {k: entry[k] - prev[k]
-             for k in ('tests', 'passed', 'failures', 'errors', 'skipped', 'statements', 'missing')}
+    delta = {k: entry[k] - prev.get(k, 0)
+             for k in ('tests', 'passed', 'failures', 'errors', 'skipped', 'xfailed', 'statements', 'missing')}
     delta['coverage_pct'] = round(pct - prev['coverage_pct'], 2)
 
 # Runtime: compare with the last run on this machine with the same TF setting, scaled by the number of tests
@@ -181,7 +187,7 @@ if prev_rt is not None:
 history.append(entry)
 json.dump(history, open(hist_path, 'w'), indent=1)
 print(json.dumps(dict(status=status, current=entry, previous=prev, delta=delta,
-                      runtime=rt, top10_untested=top10), indent=1))
+                      runtime=rt, xfails=xfails, top10_untested=top10), indent=1))
 ```
 Coverage is measured on library code only (sdevpy/tests excluded; pyproject
 `[tool.coverage.run] omit` also applies). `status` is: red if any test failed or
@@ -203,13 +209,16 @@ copy styles from the previous report. Use only its classes:
 - `.box` + `.green` / `.amber` / `.red` / `.na` for the two top boxes, each with an
   `<h1>` and optional `<p>` lines;
 - `.cg` / `.ca` / `.cr` for green / amber / red change cells;
+- `.xf` for the xfail count badge in the status banner;
 - `.bar` containing a `<span>` with inline `width:P%` and `background` set to
   #3fb950 (≥ 80%), #d29922 (≥ 50%) or #f85149 (< 50%) for coverage bars;
 - `<h2>` for section titles, plain `<table>`, `<pre>` for code/tracebacks (escape
   `<`, `>`, `&`), `<footer>` for the footer.
 
 1. **Status banner**, filled with the `status` colour:
-   `Coverage: X failed, Y passed, Z skipped — coverage C%`, then a second line with the
+   `Coverage: X failed, Y passed, Z skipped, W xfailed — coverage C%`, where the
+   `W xfailed` part is wrapped in `<span class="xf">` when W > 0 (amber badge), plain
+   text when 0. Then a second line with the
    run date/time and `· TF tests included` or `· TF tests excluded`.
 2. **Runtime box**, directly below the status banner (no element between them),
    with the `runtime.status` class (`.na` for n/a). Content: `Runtime: T s`;
@@ -220,15 +229,19 @@ copy styles from the previous report. Use only its classes:
    tests from `runtime.slowest`. If n/a: "No earlier comparable run on this machine".
 3. **Comparison with previous run** (table; omit with a note "First recorded run"
    when `previous` is null). Rows: tests, passed, failed, errors, skipped,
-   statements, untested lines, coverage %. Column headers exactly
+   xfailed, statements, untested lines, coverage %. Column headers exactly
    `Previous (dd-mmm HH:MM)`, `Current (dd-mmm HH:MM)`, `Change`, filled with each
    run's timestamp, e.g. `Previous (05-Dec 08:57)`; no commit id. Colour the change
    cells: coverage % green if ≥ 0 else amber; failed/errors red if current > 0;
    others neutral.
-4. **Top 10 files by untested lines** (table, in the script's order, i.e. most
+4. **Expected failures** (only if `xfails` is non-empty): `<h2>` titled
+   `Expected failures (xfail)` and a table with headers `Test`, `Reason`, from
+   `xfails`. Test names in amber (`.ca`). xfails never change the banner status;
+   a strict xfail that unexpectedly passes is reported by pytest as a failure.
+5. **Top 10 files by untested lines** (table, in the script's order, i.e. most
    untested lines first). Column headers exactly `File`, `Statements`, `Untested Lines`, `Coverage %`, in that order.
    Render coverage % with a thin inline bar.
-5. **Failures** (only if any), one section per failure, most severe first:
+6. **Failures** (only if any), one section per failure, most severe first:
 
    ### `tests/test_file.py::test_name`
    - **Cause** (library bug / outdated test / environment): one or two sentences.
@@ -241,7 +254,7 @@ copy styles from the previous report. Use only its classes:
 
    Group failures that share one root cause into a single section listing all
    affected tests.
-6. **Footer** at the very bottom, small muted text: commit (`current.commit`),
+7. **Footer** at the very bottom, small muted text: commit (`current.commit`),
    machine, and the full pytest command used (in a `<pre>` block).
 
 End with nothing else: no summary paragraph, no offers.
