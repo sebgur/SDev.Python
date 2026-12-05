@@ -1,5 +1,6 @@
 import os
 import csv
+import pandas as pd
 from io import BytesIO
 import zipfile
 from unittest.mock import patch, MagicMock
@@ -85,3 +86,48 @@ def test_xml_to_json(tmp_path):
     root = list(loaded.values())[0]
     assert root['nu'] == '0.66'
     assert root['rho'] == '0.48'
+
+
+def test_merge_tsv(tmp_path):
+    (tmp_path / "a.tsv").write_text("x\ty\n1\t2\n3\t4\n")
+    (tmp_path / "b.tsv").write_text("x\ty\n5\t6\n")
+    (tmp_path / "c.csv").write_text("x,y\n7,8\n")  # not a .tsv: ignored
+    filemanager.merge_tsv(str(tmp_path))
+    merged = pd.read_csv(tmp_path / "merged.tsv", sep='\t')
+    assert merged.columns.tolist() == ['x', 'y']
+    assert sorted(merged['x'].tolist()) == [1, 3, 5]
+
+
+def test_merge_tsv_replaces_previous_merge(tmp_path, capsys):
+    """ An existing merged.tsv is removed first, so it is not merged into itself """
+    (tmp_path / "a.tsv").write_text("x\ty\n1\t2\n")
+    filemanager.merge_tsv(str(tmp_path))
+    filemanager.merge_tsv(str(tmp_path))
+    assert "removing file:" in capsys.readouterr().out
+    assert pd.read_csv(tmp_path / "merged.tsv", sep='\t')['x'].tolist() == [1]
+
+
+def test_merge_tsv_shuffle(tmp_path):
+    rows = "".join(f"{i}\t{i * i}\n" for i in range(50))
+    (tmp_path / "a.tsv").write_text("x\ty\n" + rows)
+    filemanager.merge_tsv(str(tmp_path), shuffle=True)
+    merged = pd.read_csv(tmp_path / "merged.tsv", sep='\t')
+    assert sorted(merged['x'].tolist()) == list(range(50))  # same rows
+    assert (merged['y'] == merged['x'] ** 2).all()  # rows kept together
+    assert merged['x'].tolist() != list(range(50))  # reordered (1/50! chance of a false failure)
+
+
+def test_download_unzip_save_file(tmp_path, monkeypatch):
+    """ save_file keeps the downloaded zip, under its url name, in the current working directory """
+    buf = BytesIO()
+    with zipfile.ZipFile(buf, 'w') as zfile:
+        zfile.writestr("hello.txt", "world")
+    mock_response = MagicMock()
+    mock_response.content = buf.getvalue()
+    monkeypatch.chdir(tmp_path)
+    extract = tmp_path / "extract"
+    with patch('requests.get', return_value=mock_response) as get:
+        filemanager.download_unzip("http://fake/data/test.zip", str(extract), save_file=True)
+    get.assert_called_once_with("http://fake/data/test.zip", timeout=10)
+    assert (tmp_path / "test.zip").read_bytes() == buf.getvalue()
+    assert (extract / "hello.txt").read_text() == "world"

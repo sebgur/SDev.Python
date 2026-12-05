@@ -1,4 +1,5 @@
 import pytest
+import logging
 from unittest.mock import MagicMock
 import numpy as np
 import datetime as dt
@@ -543,8 +544,91 @@ def test_calibrate_lv_bysections_sol_as_init_and_history():
         assert metrics.rmse(mkt_vols, exp_pde_vols) < 0.02
 
 
-if __name__ == "__main__":
-    print("Hello")
-    test_calibrate_lv_bysections()
-    # test_calibrate_lv_bysections_least_squares()
-    # test_dupire_impliedvol()
+##################### dupire_formula: PDF method, masks and logging ##############################
+
+_DUPIRE_X = np.array([0.7, 0.85, 1.0, 1.15, 1.4])
+
+
+@pytest.mark.parametrize("make_surface", [make_tssvi1, make_tssvi2, make_flat_surface])
+def test_dupire_pdf_method_matches_impliedvol_method(make_surface):
+    """ Same Dupire local vol through the density (PDF) and through the implied vol derivatives """
+    iv_surf, pdf_surf = make_surface(), make_surface()
+    pdf_surf.lv_method = LvMethod.PDF
+    iv_lv = dupire_formula(iv_surf, ts=0.25, te=1.0, x=_DUPIRE_X)
+    pdf_lv = dupire_formula(pdf_surf, ts=0.25, te=1.0, x=_DUPIRE_X)
+    assert np.all(np.isfinite(pdf_lv)) and np.all(pdf_lv > 0.0)
+    np.testing.assert_allclose(pdf_lv, iv_lv, rtol=1e-4)
+
+
+def test_dupire_pdf_method_flat_surface_recovers_constant_vol():
+    surface = make_flat_surface()
+    surface.lv_method = LvMethod.PDF
+    np.testing.assert_allclose(dupire_formula(surface, ts=0.5, te=1.0, x=_DUPIRE_X), FLAT_VOL, rtol=0, atol=1e-6)
+
+
+def test_dupire_zero_implied_vol_gives_zero_local_vol(caplog):
+    """ IV below threshold: local vol set to 0 rather than dividing by a vanishing denominator """
+    surf = MagicMock()
+    surf.lv_method = LvMethod.ImpliedVol
+    surf.dvariance_dt.return_value = np.array([0.04, 0.04])
+    surf.taylor_dx.return_value = (np.array([1e-9, 0.20]), np.zeros(2), np.zeros(2))
+    with caplog.at_level(logging.DEBUG, logger="dupire_calib"):
+        result = dupire_formula(surf, ts=0.5, te=1.0, x=np.array([1.0, 1.0]))
+    assert result[0] == 0.0 and result[1] == pytest.approx(0.20, abs=1e-12)
+    assert "Zero-mask found for 1 points" in caplog.text
+
+
+def test_dupire_pdf_zero_stdev_gives_zero_local_vol(caplog):
+    surf = MagicMock()
+    surf.lv_method = LvMethod.PDF
+    surf.dvariance_dt.return_value = np.array([0.04])
+    surf.black_volatility.return_value = np.array([0.0])
+    surf.density.return_value = np.array([1.0])
+    with caplog.at_level(logging.DEBUG, logger="dupire_calib"):
+        result = dupire_formula(surf, ts=0.5, te=1.0, x=np.array([1.0]))
+    assert result[0] == 0.0
+    assert "Zero-mask found for 1 points" in caplog.text
+
+
+def test_dupire_negative_forward_variance_floored_at_zero(caplog):
+    """ Calendar arbitrage (decreasing total variance): sigma2 < 0 is floored at 0 """
+    surf = MagicMock()
+    surf.lv_method = LvMethod.ImpliedVol
+    surf.dvariance_dt.return_value = np.array([-0.01, 0.04])
+    surf.taylor_dx.return_value = (np.array([0.20, 0.20]), np.zeros(2), np.zeros(2))
+    with caplog.at_level(logging.DEBUG, logger="dupire_calib"):
+        result = dupire_formula(surf, ts=0.5, te=1.0, x=np.array([1.0, 1.0]))
+    assert result[0] == 0.0 and result[1] > 0.0
+    assert "Negative squared vol found for 1 points" in caplog.text
+
+
+##################### calib_lv_dupire: time buckets and verbose ##################################
+
+def test_calib_lv_dupire_time_buckets():
+    """ Bucket grid: 4 points in [0, 0.5], 1 in [0.5, 2] """
+    buckets = [timegrids.TimeGridBucket(0.0, 0.5, 4), timegrids.TimeGridBucket(0.5, 2.0, 1)]
+    result = calib_lv_dupire(make_tssvi1(), time_buckets=buckets, n_strikes=3)
+    builder = timegrids.BucketTimeGridBuilder(include_t0=True, buckets=buckets)
+    builder.add_grid(np.asarray([2.0]))
+    np.testing.assert_allclose(result['t_grid'], builder.complete_grid(), rtol=0, atol=1e-15)
+    assert result['t_grid'][0] == 0.0 and result['t_grid'][-1] == pytest.approx(2.0)
+    assert np.count_nonzero(np.diff(result['t_grid'][result['t_grid'] <= 0.5]) > 0) >= 2  # denser early
+
+
+def test_calib_lv_dupire_slices_match_dupire_formula():
+    """ Each slice is Dupire between consecutive grid times, on a moneyness axis from the ATM stdev at te """
+    surface = make_tssvi1()
+    result = calib_lv_dupire(surface, points_per_year=2, n_strikes=4, tmax=1.0)
+    t = result['t_grid']
+    for i in range(len(t) - 1):
+        np.testing.assert_allclose(result['lv_matrix'][i], dupire_formula(surface, t[i], t[i + 1],
+                                                                         result['moneyness'][i]), rtol=1e-14)
+        assert len(result['moneyness'][i]) == 4 and np.all(np.diff(result['moneyness'][i]) > 0)
+
+
+def test_calib_lv_dupire_verbose_logs(caplog):
+    with caplog.at_level(logging.INFO, logger="dupire_calib"):
+        result = calib_lv_dupire(make_tssvi1(), points_per_year=2, n_strikes=3, tmax=1.0, verbose=True)
+    n_slices = len(result['t_grid']) - 1
+    assert caplog.text.count("Iteration") == n_slices
+    assert "Moneynesses:" in caplog.text and "Local vol:" in caplog.text

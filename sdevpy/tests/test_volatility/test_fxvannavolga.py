@@ -7,6 +7,7 @@ from sdevpy.volatility.fx.fxvannavolga import (VannaVolgaSmile, smile_from_quote
                                                lagrange_weights, bs_vega)
 from sdevpy.volatility.fx.fxstrangle import market_strangle, calibrate_smile_strangle
 from sdevpy.volatility.fx.fxdeltastrike import atm_strike
+from sdevpy.volatility.fx.fxdeltastrike import strike_from_delta
 from sdevpy.conventions.fxconventions import fx_market_yearfraction
 
 
@@ -273,3 +274,57 @@ class TestRegression:
                                       build_smile=_vv_build_smile(rr=rr), delta=0.25, prem_adjusted=False,
                                       spot_delta=True)
         assert bf == pytest.approx(expected, abs=1e-7)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Vol at delta (fixed point on the smile strike)
+# ---------------------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("spot_delta", [True, False])
+@pytest.mark.parametrize("prem_adjusted", [False, True])
+def test_vol_at_delta_reproduces_pillar_vols(spot_delta, prem_adjusted):
+    """ The pillar strikes were solved at the pillar vols for the quoted delta: the fixed point is the pillar """
+    smile = _smile(spot_delta=spot_delta, prem_adjusted=prem_adjusted)
+    assert smile.vol_at_delta(0.25, True) == pytest.approx(smile.vol_call, abs=1e-10)
+    assert smile.vol_at_delta(0.25, False) == pytest.approx(smile.vol_put, abs=1e-10)
+
+
+@pytest.mark.parametrize("delta, is_call", [(0.15, True), (0.35, False), (0.40, True)])
+def test_vol_at_delta_is_a_fixed_point(delta, is_call):
+    """ The strike at that delta and vol has that vol on the smile """
+    smile = _smile()
+    vol = smile.vol_at_delta(delta, is_call)
+    sol = strike_from_delta(VALDATE, EXPIRY_DT, smile.spot, smile.df_f, smile.df_d, vol, delta if is_call else -delta,
+                            'C' if is_call else 'P', False, True)
+    assert float(smile.vol(float(sol.k))) == pytest.approx(vol, abs=1e-9)
+
+
+def test_vol_at_delta_flat_beyond_the_wing():
+    """ 10-delta call strike lies beyond the 25-delta pillar: flat extrapolation returns the call pillar vol """
+    smile = _smile()
+    assert smile.vol_at_delta(0.10, True) == pytest.approx(smile.vol_call, abs=1e-12)
+
+
+def test_vol_at_delta_needs_market_data():
+    t = fx_market_yearfraction(VALDATE, EXPIRY_DT)
+    smile = VannaVolgaSmile(valdate=VALDATE, fwd=1.12, expiry_dt=EXPIRY_DT, k_put=1.05, k_atm=1.12, k_call=1.20,
+                            vol_put=0.11, atm_vol=0.10, vol_call=0.095)
+    assert smile.expiry == pytest.approx(t)
+    with pytest.raises(ValueError, match="spot/df_f/df_d not set"):
+        smile.vol_at_delta(0.25, True)
+
+
+def test_vol_at_delta_unreachable_delta_raises():
+    """ Spot call delta is capped at df_f < 0.99 """
+    with pytest.raises(ValueError, match="No valid strike for delta=0.99"):
+        _smile().vol_at_delta(0.99, True)
+
+
+def test_vol_at_delta_no_convergence_raises():
+    with pytest.raises(RuntimeError, match="did not converge for delta=0.1 after 1 iterations"):
+        _smile().vol_at_delta(0.10, True, max_iter=1)
+
+
+def test_unsolvable_pillar_strikes_raise():
+    """ A 90-delta premium-adjusted call has no strike """
+    with pytest.raises(ValueError, match="Could not solve pillar strikes for 0.9-delta quotes"):
+        _smile(delta=0.9, prem_adjusted=True)
