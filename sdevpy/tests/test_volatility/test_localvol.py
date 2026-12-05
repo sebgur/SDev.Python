@@ -16,6 +16,7 @@ from sdevpy.utilities.tools import isequal
 from sdevpy.utilities import dates
 from sdevpy.volatility.localvol.localvol import (ConstantLocalVol, FlatLocalVolSection, InterpolatedLocalVolSection,
                                                  ParamLocalVolSection, VectorLocalVol, create_interpolated_section)
+from sdevpy.volatility.localvol import localvol_factory as lvf
 
 
 ############### TEST HELPERS ######################################################################
@@ -573,3 +574,41 @@ def test_interpolated_param_lv_with_generic_sections():
     assert lv.check_params(1) == (True, 0.0)
     assert lv.value(0.5, 0.0) == pytest.approx(0.2)
     assert lv.value(1.5, 1.0) == pytest.approx(0.4)
+
+
+################## localvol_factory sections and data checks ########################################
+def test_factory_flat_section():
+    section = lvf.create_section({'time': 1.0, 'model': 'Flat', 'vol': 0.2})
+    assert isinstance(section, FlatLocalVolSection)
+    assert np.allclose(section.value(np.array([0.5, 1.0, 2.0])), 0.2)
+
+
+def test_factory_cubicvol_section():
+    section = lvf.create_section({'time': 1.0, 'model': 'cubicvol', 'params': None})
+    assert type(section).__name__ == 'CubicVolSection'
+    assert section.time == 1.0
+
+
+@pytest.mark.parametrize("config", [{'model': 'flat', 'vol': 0.2}, {'time': 1.0, 'vol': 0.2}])
+def test_factory_section_missing_time_or_model_raises(config):
+    with pytest.raises(ValueError, match="Invalid section input"):
+        lvf.create_section(config)
+
+
+def test_factory_unknown_section_type_raises():
+    with pytest.raises(ValueError, match="Unknown section type: heston"):
+        lvf.create_section({'time': 1.0, 'model': 'heston'})
+
+
+def test_factory_from_data_errors():
+    with pytest.raises(ValueError, match="LocalVol data is None"):
+        lvf.get_localvol_from_data(None)
+    with pytest.raises(KeyError, match="Sections node not valid"):
+        lvf.get_localvol_from_data({'name': 'ABC'})
+
+
+def test_factory_from_data_inconsistent_sections_raises():
+    data = {'sections': [{'time': 1.0, 'model': 'cubicvol', 'params': {'atm': 0.2}},
+                         {'time': 2.0, 'model': 'vsvi', 'params': {'atm': 0.2}}]}
+    with pytest.raises(RuntimeError, match="inconsistent sections"):
+        lvf.get_localvol_from_data(data, new_t_grid=[1.0, 2.0])

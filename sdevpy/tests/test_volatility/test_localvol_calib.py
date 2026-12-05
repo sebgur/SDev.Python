@@ -19,6 +19,9 @@ from sdevpy.volatility.impliedvol.impliedvol import LvMethod
 from sdevpy.analytics import black
 from sdevpy.volatility.localvol import lvsection_calib
 from sdevpy.pde import forwardpde as fpde
+from sdevpy.volatility.localvol.black_calib import calib_black_from_vols
+from sdevpy.volatility.localvol.localvol import ConstantLocalVol
+
 
 CALIB_VALDATE = dt.datetime(2025, 12, 15)
 CALIB_NAME = "ABC"
@@ -632,3 +635,17 @@ def test_calib_lv_dupire_verbose_logs(caplog):
     n_slices = len(result['t_grid']) - 1
     assert caplog.text.count("Iteration") == n_slices
     assert "Moneynesses:" in caplog.text and "Local vol:" in caplog.text
+
+
+def test_black_from_vols_single_expiry_is_constant():
+    lv = calib_black_from_vols([1.0], [0.2])['lv']
+    assert isinstance(lv, ConstantLocalVol)
+
+
+def test_black_from_vols_floors_negative_forward_variance(caplog):
+    # Total variance decreases from 0.5Y to 1Y (calendar arbitrage): the forward vol is floored at 0
+    with caplog.at_level(logging.WARNING):
+        lv = calib_black_from_vols([0.5, 1.0, 2.0], [0.30, 0.20, 0.25])['lv']
+    assert "Negative forward variance at T=1.000" in caplog.text
+    np.testing.assert_allclose(lv.t_grid, [0.0, 0.5, 1.0])
+    np.testing.assert_allclose(lv.vol_grid, [0.30, 0.0, np.sqrt(0.25**2 * 2.0 - 0.20**2)], rtol=1e-14)

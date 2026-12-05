@@ -349,11 +349,14 @@ class TestFromPretrained:
         llmfactory.from_pretrained("qwen3.5-0.8B", max_context_tokens=8192)
         instance.load.assert_called_once_with(8192)
 
-    # def test_raises_for_unknown_model_type(self):
-    #     bad_config = {"type": "unknown_type", "repo_id": "x/y"}
-    #     with patch("sdevpy.llms.llmfactory.get_llm_config", return_value=bad_config):
-    #         with pytest.raises(ValueError, match="Unknown model type"):
-    #             llmfactory.from_pretrained("anything")
+    @patch("sdevpy.llms.llmfactory.GptModel")
+    def test_creates_gpt_model(self, mock_cls):
+        instance = MagicMock()
+        mock_cls.return_value = instance
+        result = llmfactory.from_pretrained("gpt2-124M")
+        assert mock_cls.call_args.args[0]['type'] == 'gpt'
+        instance.load.assert_called_once_with(None)
+        assert result is instance
 
 
 class TestRunInstruction:

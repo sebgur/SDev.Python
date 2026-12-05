@@ -1,5 +1,6 @@
 import pytest
 import numpy as np
+import logging
 from sdevpy.analytics import black
 from sdevpy.analytics import bachelier
 from sdevpy.utilities.tools import isequal
@@ -169,5 +170,36 @@ def test_implied_vol_newton_deep_itm_uses_brent_fallback():
     assert np.isnan(test[3]) # Deep ITM: price equals intrinsic, vol not identifiable
 
 
-if __name__ == "__main__":
-    test_bachelier_straddle_function()
+############ Black helpers ########################################################################
+
+def test_black_price_straddles_vectorized():
+    expiry, fwd, vol = 1.0, 100.0, 0.25
+    strikes = np.array([90.0, 100.0, 110.0])
+    test = black.price_straddles(expiry, strikes, fwd, vol)
+    ref = black.price(expiry, strikes, True, fwd, vol) + black.price(expiry, strikes, False, fwd, vol)
+    assert np.allclose(test, ref, rtol=1e-15)
+
+
+def test_black_implied_vols_brent_scalar_and_vector():
+    expiry, fwd, vol = 1.0, 100.0, 0.25
+    p = black.price(expiry, 110.0, True, fwd, vol)
+    assert black.implied_vols_brent(expiry, 110.0, True, fwd, p) == pytest.approx(vol, abs=1e-10)
+    strikes = np.array([90.0, 110.0])
+    prices = black.price(expiry, strikes, True, fwd, vol)
+    assert np.allclose(black.implied_vols_brent(expiry, strikes, True, fwd, prices), vol, atol=1e-10)
+
+
+def test_black_implied_vols_brent_shape_mismatch_raises():
+    with pytest.raises(ValueError, match="Incompatible shapes"):
+        black.implied_vols_brent(1.0, np.array([90.0, 110.0]), True, 100.0, 5.0)
+
+
+def test_black_implied_vol_newton_warns_without_convergence(caplog):
+    expiry, fwd = 1.0, 100.0
+    strikes = np.array([80.0, 120.0])
+    prices = black.price(expiry, strikes, True, fwd, 0.6)
+    with caplog.at_level(logging.WARNING):
+        vol = black.implied_vol_newton(expiry, strikes, True, fwd, prices, max_iter=1)
+    assert "max_iter reached" in caplog.text
+    assert not np.allclose(vol, 0.6, atol=1e-6)
+    assert np.allclose(black.implied_vol_newton(expiry, strikes, True, fwd, prices), 0.6, atol=1e-8)

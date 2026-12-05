@@ -1,5 +1,9 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>sdevpy test report</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<title>sdevpy test report</title>
 <style>
 body{background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;max-width:1000px;margin:16px auto;padding:0 1em;font-size:16px}
 a{color:#58a6ff}
@@ -21,40 +25,45 @@ pre{background:#161b22;border:1px solid #30363d;padding:6px 10px;white-space:pre
 .xf{background:#0d1117;color:#d29922;padding:0 6px;font-weight:600}
 .neg{background:#0d1117;color:#f85149;padding:0 6px;font-weight:600}
 footer{margin-top:12px;color:#8b949e;font-size:0.85em}
-</style></head>
+</style>
+</head>
 <body>
-<div class="box green"><h1>Coverage: 97.6% (+0.2%) — 2256 passed, 0 failed, 0 skipped, <span class="xf">34 xfailed</span></h1>
-<p>05-Dec-2026 19:21 · TF tests excluded</p></div>
-<div class="box green"><h1>Runtime: 14.8 s</h1>
-<p>Previous: 15.0 s · Change: -1.6% · Expected for current test count: 15.1 s</p></div>
+<div class="box green">
+<h1>Coverage: 99.1% (+0.6%) — 2373 passed, 0 failed, 0 skipped, <span class="xf">36 xfailed</span></h1>
+<p>2026-12-05 19:44 · TF tests excluded</p>
+</div>
+<div class="box green">
+<h1>Runtime: 15.0 s</h1>
+<p>Previous: 14.9 s · Change: +1.0% · Expected for current test count: 15.2 s</p>
+</div>
 
 <h2>Comparison with previous run</h2>
 <table>
-<tr><th></th><th>Previous (05-Dec 19:17)</th><th>Current (05-Dec 19:21)</th><th>Change</th></tr>
-<tr><td>tests</td><td>2279</td><td>2290</td><td>+11</td></tr>
-<tr><td>passed</td><td>2245</td><td>2256</td><td>+11</td></tr>
+<tr><th>Metric</th><th>Previous (05-Dec 19:30)</th><th>Current (05-Dec 19:44)</th><th>Change</th></tr>
+<tr><td>tests</td><td>2367</td><td>2409</td><td>+42</td></tr>
+<tr><td>passed</td><td>2331</td><td>2373</td><td>+42</td></tr>
 <tr><td>failed</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>errors</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>skipped</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>xfailed</td><td>34</td><td>34</td><td>0</td></tr>
-<tr><td>statements</td><td>10052</td><td>10052</td><td>0</td></tr>
-<tr><td>untested lines</td><td>258</td><td>239</td><td>-19</td></tr>
-<tr><td>coverage %</td><td>97.43</td><td>97.62</td><td class="cg">+0.19</td></tr>
+<tr><td>xfailed</td><td>36</td><td>36</td><td>0</td></tr>
+<tr><td>statements</td><td>10052</td><td>9945</td><td>-107</td></tr>
+<tr><td>untested lines</td><td>151</td><td>93</td><td>-58</td></tr>
+<tr><td>coverage %</td><td>98.50</td><td>99.06</td><td class="cg">+0.56</td></tr>
 </table>
 
 <h2>Top 10 files by untested lines</h2>
 <table>
 <tr><th>File</th><th>Total Lines</th><th>Untested</th><th>Coverage %</th></tr>
 <tr><td>sdevpy/timeseries/swaptimeseries.py</td><td>24</td><td>24</td><td class="cr">0.0</td></tr>
-<tr><td>sdevpy/machinelearning/learningmodel.py</td><td>67</td><td>9</td><td class="cg">86.6</td></tr>
-<tr><td>sdevpy/market/eq/eqforwarddata.py</td><td>38</td><td>9</td><td class="ca">76.3</td></tr>
-<tr><td>sdevpy/maths/optimization.py</td><td>102</td><td>9</td><td class="cg">91.2</td></tr>
-<tr><td>sdevpy/utilities/timegrids.py</td><td>107</td><td>9</td><td class="cg">91.6</td></tr>
-<tr><td>sdevpy/volatility/impliedvol/models/svi.py</td><td>69</td><td>9</td><td class="cg">87.0</td></tr>
-<tr><td>sdevpy/llms/gpt_model.py</td><td>63</td><td>8</td><td class="cg">87.3</td></tr>
-<tr><td>sdevpy/utilities/sessions.py</td><td>102</td><td>8</td><td class="cg">92.2</td></tr>
-<tr><td>sdevpy/volatility/impliedvol/models/sabr.py</td><td>37</td><td>8</td><td class="ca">78.4</td></tr>
-<tr><td>sdevpy/volatility/localvol/localvol_factory.py</td><td>90</td><td>8</td><td class="cg">91.1</td></tr>
+<tr><td>sdevpy/machinelearning/learningmodel.py</td><td>58</td><td>6</td><td class="cg">89.7</td></tr>
+<tr><td>sdevpy/machinelearning/pytorch/learningmodel.py</td><td>158</td><td>5</td><td class="cg">96.8</td></tr>
+<tr><td>sdevpy/utilities/tools.py</td><td>35</td><td>5</td><td class="cg">85.7</td></tr>
+<tr><td>sdevpy/volatility/impliedvol/models/logmix.py</td><td>356</td><td>5</td><td class="cg">98.6</td></tr>
+<tr><td>sdevpy/montecarlo/payoffs/vanillas.py</td><td>39</td><td>4</td><td class="cg">89.7</td></tr>
+<tr><td>sdevpy/utilities/jsonmanager.py</td><td>14</td><td>4</td><td class="ca">71.4</td></tr>
+<tr><td>sdevpy/calibration/dataset.py</td><td>105</td><td>3</td><td class="cg">97.1</td></tr>
+<tr><td>sdevpy/llms/llmfactory.py</td><td>71</td><td>3</td><td class="cg">95.8</td></tr>
+<tr><td>sdevpy/maths/metrics.py</td><td>10</td><td>3</td><td class="ca">70.0</td></tr>
 </table>
 
 <h2>Expected failures (xfail)</h2>
@@ -72,8 +81,10 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 <tr><td class="ca">sdevpy.tests.test_llms.test_llms::test_transformers_unload_resets_to_unloaded_state</td><td>unload() does 'del self.model' / 'del self.tokenizer' instead of resetting them to None: afterwards underlying_model() and a second unload() raise AttributeError</td></tr>
 <tr><td class="ca">sdevpy.tests.test_machinelearning.test_mlpytorch::test_step_decay_fractional_steps_per_epoch</td><td>steps_per_epoch = n_samples / batch_size is fractional (3.125 instead of the 4 batches DataLoader produces), so StepLR's last_epoch % step_size only hits 0 at step 25</td></tr>
 <tr><td class="ca">sdevpy.tests.test_machinelearning.test_mlpytorch::test_sample_testing_retrain</td><td>sample_test() overwrites self.x_test/y_test with their scaled tensors at epoch 0, so a second train() call scales the test set a second time</td></tr>
+<tr><td class="ca">sdevpy.tests.test_market.test_eqforwarddata::test_dump_integer_forwards</td><td>Bug #28: dump_data writes np.int64 forwards, which json cannot serialize</td></tr>
 <tr><td class="ca">sdevpy.tests.test_market.test_eqvoldata::test_load_without_strike_input_type</td><td>eqvoldata_from_file passes strike_input_type=None when the key is missing, so the constructor's default is bypassed and None.lower() raises</td></tr>
 <tr><td class="ca">sdevpy.tests.test_market.test_fixings::test_add_fixing_with_check</td><td>add_fixing passes check to data_file, and calls check_fixings without the folder</td></tr>
+<tr><td class="ca">sdevpy.tests.test_market.test_marketdata::test_clear_keeps_overrides</td><td>Bug #29: MarketDataSet.clear() on a bumped dataset also drops its overrides</td></tr>
 <tr><td class="ca">sdevpy.tests.test_maths.test_interpolation::test_linear_unsorted_nodes_raise</td><td>LinearInterpolator only rejects duplicate x values: an unsorted x_grid goes to np.interp, which silently returns wrong values</td></tr>
 <tr><td class="ca">sdevpy.tests.test_maths.test_interpolation::test_cubicspline_constructed_with_data</td><td>CubicSplineInterpolator.__init__ sets self.interp = None after super().__init__, which already built the spline when x_grid/y_grid are given</td></tr>
 <tr><td class="ca">sdevpy.tests.test_maths.test_interpolation::test_step_2d_input</td><td>StepInterpolator.value loops over the index array (`for i in indices`), so a 2-D input indexes y_grid with rows and fails</td></tr>
@@ -96,7 +107,9 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[5]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
 </table>
 
-<footer>Commit 4ebb807+dirty · Machine Sebastiens-Mac-mini
+<footer>
+<p>Commit: c5d28a6+dirty · Machine: Sebastiens-Mac-mini</p>
 <pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre>
 </footer>
-</body></html>
+</body>
+</html>

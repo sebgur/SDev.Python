@@ -141,3 +141,32 @@ def test_fit_auto_bc_elsewhere(interp_var, interp_type):
     fit = fit_bond_curve(u['quotes'], VALDATE, default_nodes(VALDATE, u['quotes']), interp_var, interp_type)
     assert fit.curve.bc_type is None
     assert fit.result.success
+
+
+def test_default_nodes_merge_into_last_maturity():
+    # No interval holds 1000 maturities: the only node is the last maturity
+    u = sample_bond_universe(VALDATE, seed=42)
+    nodes = default_nodes(VALDATE, u['quotes'], min_maturities=1000)
+    last = max(q.flows.payment[-1] for q in u['quotes'])
+    assert len(nodes) == 1
+    assert np.datetime64(nodes[0].date(), 'D') == last
+
+
+def test_default_nodes_thin_last_interval_moves_last_node():
+    # Only one quote matures after the next-to-last maturity: with min_maturities=2 the last interval is too thin,
+    # so the node at the next-to-last maturity is moved to the last maturity
+    u = sample_bond_universe(VALDATE, seed=42)
+    days = np.sort([(q.flows.payment[-1] - np.datetime64(VALDATE.date(), 'D')).astype(int) for q in u['quotes']])
+    assert days[-2] < days[-1]
+    nodes = default_nodes(VALDATE, u['quotes'], tenors=(1.0, days[-2] / 365.0), min_maturities=2)
+    assert nodes == [VALDATE + dt.timedelta(days=365), VALDATE + dt.timedelta(days=int(days[-1]))]
+
+
+def test_fit_without_nodes_uses_default_nodes():
+    u = sample_bond_universe(VALDATE, seed=42)
+    nodes = default_nodes(VALDATE, u['quotes'])
+    fit_auto = fit_bond_curve(u['quotes'], VALDATE, None, 'logdiscount', 'cubicspline-linear')
+    fit_given = fit_bond_curve(u['quotes'], VALDATE, nodes, 'logdiscount', 'cubicspline-linear')
+    t = np.linspace(0.1, 30.0, 50)
+    np.testing.assert_allclose(fit_auto.curve.discount_float(t), fit_given.curve.discount_float(t), rtol=0,
+                               atol=1e-14)

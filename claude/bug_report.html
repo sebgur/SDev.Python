@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>sdevpy bug report</title>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="color-scheme" content="dark"><title>sdevpy bug report</title>
 <style>
 body{background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;max-width:1000px;margin:16px auto;padding:0 1em;font-size:16px}
 a{color:#58a6ff}
@@ -21,7 +23,234 @@ pre{background:#161b22;border:1px solid #30363d;padding:6px 10px;white-space:pre
 .xf{background:#0d1117;color:#d29922;padding:0 6px;font-weight:600}
 .neg{background:#0d1117;color:#f85149;padding:0 6px;font-weight:600}
 footer{margin-top:12px;color:#8b949e;font-size:0.85em}
-</style></head>
+</style>
+</head>
 <body>
-<div class="box na"><h1>Bug triage in progress or interrupted</h1><p>2026-12-05 15:00</p></div>
-</body></html>
+<div class="box amber"><h1>Known bugs: 28 open — 0 high, 8 medium, 20 low</h1><p>2026-12-05 19:33</p></div>
+<h2>Matrix</h2>
+<table>
+<tr><th>Materiality \ Difficulty</th><th>Easy</th><th>Medium</th><th>Hard</th></tr>
+<tr><td><span class="cr">High</span></td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td><span class="ca">Medium</span></td><td><span class="ca">#4 to_nvol misalignment</span><br><span class="ca">#6 top-k batch broadcast</span><br><span class="ca">#7 worst-of weekend expiry</span><br><span class="ca">#8 StepLR fractional steps</span><br><span class="ca">#10 PDE unsorted expiries</span><br><span class="ca">#11 create_position int weights</span><br><span class="ca">#19 eqforward yield node</span><br><span class="ca">#26 long stub merge</span></td><td>–</td><td>–</td></tr>
+<tr><td><span class="cg">Low</span></td><td><span class="cg">#1 add_fixing check</span><br><span class="cg">#2 eqvol missing strike type</span><br><span class="cg">#3 surface plot axes</span><br><span class="cg">#5 gpt str path</span><br><span class="cg">#9 sample_test rescale</span><br><span class="cg">#12 USD-first ticker</span><br><span class="cg">#13 cubicvol zero kurt</span><br><span class="cg">#14 VectorLV unsorted vols</span><br><span class="cg">#16 cubicspline ctor data</span><br><span class="cg">#17 step 2-D input</span><br><span class="cg">#18 linear unsorted grid</span><br><span class="cg">#20 eqforward single pillar</span><br><span class="cg">#21 tssvi past turning point</span><br><span class="cg">#22 tssvi isequal</span><br><span class="cg">#23 schadner list input</span><br><span class="cg">#24 yieldcurve past date</span><br><span class="cg">#25 zerorate single pillar</span><br><span class="cg">#27 transformers unload</span><br><span class="cg">#28 eqfwd int dump</span><br><span class="cg">#29 overrides lost on clear</span></td><td>–</td><td>–</td></tr>
+</table>
+<h2><span class="ca">Medium materiality</span></h2>
+<h3>#4 <code>sdevpy/volatility/mlsurfacegen/smilegenerator.py:108</code> <code>to_nvol</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: Inputs are read by index label (<code>t[i]</code>) but <code>NVol</code> is assigned by position, so a shuffled or filtered dataframe gets misaligned vols.</li>
+<li><b>Materiality</b>: Called by the four ML-surface generators (<code>mczabrgenerator.py:206</code>, <code>mcsabrgenerator.py:54</code>, <code>mchestongenerator.py:198</code>, <code>fbsabrgenerator.py:50</code>) on freshly generated frames with a default index, so the current paths aren't hit. With any other index the training data is silently wrong. ML tooling, so Medium.</li>
+<li><b>Fix</b>: Read the columns positionally (lines 112-115):<pre>t = data_df.Ttm.to_numpy()
+fwd = data_df.F.to_numpy()
+strike = data_df.K.to_numpy()
+price = data_df.Price.to_numpy()</pre></li>
+</ul>
+<h3>#6 <code>sdevpy/llms/gpt/textgen.py:95</code> <code>NextTokenGenerator.next (top-k)</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: <code>min_val</code> has shape <code>(batch,)</code> and is compared to logits of shape <code>(batch, vocab)</code>, so a batch &gt; 1 fails to broadcast.</li>
+<li><b>Materiality</b>: Reached through <code>gpt_model.respond_prompt</code> (default <code>top_k=15</code>). Generation runs on single prompts today, so it isn't hit. Batched generation crashes loudly. ML tooling, Medium.</li>
+<li><b>Fix</b>: Keep the trailing axis:<pre># line 95
+min_val = top_logits[:, -1:]</pre></li>
+</ul>
+<h3>#7 <code>sdevpy/montecarlo/payoffs/exotics.py:66</code> <code>WorstOfBarrier.set_eventindexes</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: When expiry falls on a non-business day, <code>make_schedule</code> (BDC.F) rolls the last date past expiry. <code>expiry_idx = monitor_idxs[-1]</code> then points after expiry, and the barrier is also monitored on that date.</li>
+<li><b>Materiality</b>: Silently wrong MC prices for weekend or holiday expiries. Used in <code>examples/montecarlo/mcrun.py:44</code> and <code>notebooks/mc/mc-payoffs.ipynb</code>. This is event-date indexing, not the accepted grid interpolation. Medium because only non-business-day expiries are affected.</li>
+<li><b>Fix</b>: Drop schedule dates after expiry (lines 55-56):<pre>dates = [d for d in make_schedule(self.cdr, valdate, self.expiry, self.freq) if d &lt;= self.expiry]
+self.eventdates = sorted(set(dates) | {self.expiry}) # expiry always included</pre></li>
+</ul>
+<h3>#8 <code>sdevpy/machinelearning/pytorch/learningschedules.py:57</code> <code>StepDecay.__init__</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: <code>steps_per_epoch = n_samples / batch_size</code> is fractional, while the DataLoader yields <code>ceil</code> batches, so StepLR's <code>last_epoch % step_size</code> hits 0 at the wrong steps (drops can be delayed by several epochs).</li>
+<li><b>Materiality</b>: <code>'step'</code> is configured in <code>notebooks/stovol/ml-stovol-pricing.ipynb</code> and <code>ml-stovol-calibration.ipynb</code>. The LR schedule is silently wrong. ML training, Medium.</li>
+<li><b>Fix</b>: Same change at lines 57, 67, 85 and 106, plus <code>import math</code>:<pre>steps_per_epoch = math.ceil(n_samples / batch_size)</pre></li>
+</ul>
+<h3>#10 <code>sdevpy/pde/forwardpde.py:189</code> <code>price_vanilla_surface</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: Expiries aren't checked to be increasing: densities roll backwards in time and wrong prices come back without raising.</li>
+<li><b>Materiality</b>: Silently wrong PDE prices, but only for unsorted input. Caller: <code>notebooks/volatility/localvol-dupire.ipynb</code>. Medium.</li>
+<li><b>Fix</b>: After line 201:<pre>if np.any(np.diff(expiry_times) &lt;= 0.0):
+    raise ValueError(&quot;Expiries must be strictly increasing&quot;)</pre></li>
+</ul>
+<h3>#11 <code>sdevpy/timeseries/timeseriestools.py:99</code> <code>create_position</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: <code>np.array(weights)</code> is an int array for integer weights, so <code>-xxxusd_last[x] * weights[x]</code> is truncated on assignment (JPYUSD -0.0134 becomes 0) and the USD amount is wrong.</li>
+<li><b>Materiality</b>: Silently wrong notionals and USD amount. Caller: <code>timeseries/cointegration.py:42</code>. Only integer weights are affected. Medium.</li>
+<li><b>Fix</b>: Line 99:<pre>weights_market_convention = np.array(weights, dtype=float)</pre></li>
+</ul>
+<h3>#19 <code>sdevpy/calibration/eq/eqforward.py:38,62</code> <code>EqForwardCurve (&#x27;yield&#x27; mode)</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: The node is <code>log(S·DF/F)/t</code> = q - 2r instead of q, and the rebuild uses <code>S·DF</code>. Pillars round-trip, but interpolation and extrapolation run on q - 2r(t) (5Y forward 86.07 instead of 128.40 in the test).</li>
+<li><b>Materiality</b>: Silently wrong forwards off-pillar with sloped rates. <code>'yield'</code> is the constructor default, but <code>dataset.get_eqforwardcurve</code> uses <code>'forward'</code>, so the standard path isn't hit. Medium.</li>
+<li><b>Fix</b>: Lines 38 and 62:<pre>yields = np.log(spot / (yieldcurve.discount(int_dates) * calc_fwds)) / int_times
+...
+return self.spot / self.yieldcurve.discount_float(t) * np.exp(-y * t)</pre></li>
+</ul>
+<h3>#26 <code>sdevpy/utilities/calendars.py:106-107,116-117</code> <code>Calendar._regular_roll_dates</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: <code>long_front</code> / <code>long_back</code> pop a roll date even when the dates sit exactly on the regular grid, so a regular Jan-Apr-Jul 3M schedule becomes Jan-Jul.</li>
+<li><b>Materiality</b>: Silently merges two regular periods (wrong coupon dates and accruals). Reached through <code>Calendar.make_schedule</code>/<code>make_periods</code>, i.e. <code>schedules.make_leg_schedule</code> and <code>make_bond_scheduler(..., stub='long_front')</code>, for example a bond issued on a coupon date. Medium rather than High because the default stub is <code>short_front</code>. Newly classified.</li>
+<li><b>Fix</b>: Only merge when there is a stub (<code>d</code> is the last rolled date when the loop breaks):<pre># line 106
+if stub == &quot;long_back&quot; and d &gt; end and len(roll_dates) &gt; 2:
+# line 116
+if stub == &quot;long_front&quot; and d &lt; start and len(roll_dates) &gt; 2:</pre></li>
+</ul>
+
+<h2><span class="cg">Low materiality</span></h2>
+<h3>#1 <code>sdevpy/market/fixings.py:67</code> <code>add_fixing</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: <code>check=True</code> goes through <code>**kwargs</code> into <code>data_file(name, folder)</code>, which raises <code>TypeError</code>, and <code>check_fixings(name)</code> at line 79 is called without the folder.</li>
+<li><b>Materiality</b>: No caller in the repo (only commented-out <code>__main__</code> code). Loud failure. Low.</li>
+<li><b>Fix</b>: Explicit arguments (lines 67-68, 78-79):<pre>def add_fixing(name, dates, values, folder, check=False):
+    file = data_file(name, folder)
+    ...
+    if check:
+        check_fixings(name, folder=folder)</pre></li>
+</ul>
+<h3>#2 <code>sdevpy/market/eq/eqvoldata.py:76</code> <code>eqvoldata_from_file</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: <code>data.get('strike_input_type')</code> (line 83) passes <code>None</code> when the key is missing, which bypasses the constructor default, and <code>None.lower()</code> raises.</li>
+<li><b>Materiality</b>: Mainstream loader (<code>filesource.py:51</code>), but only files without the key are affected. Loud. Low.</li>
+<li><b>Fix</b>: Line 83:<pre>strike_input_type = data.get(&#x27;strike_input_type&#x27;, &#x27;absolute&#x27;)</pre></li>
+</ul>
+<h3>#3 <code>sdevpy/volatility/impliedvol/optionsurface.py:182</code> <code>plot_transform_surface</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: Indexes <code>axs[i, j]</code> and <code>strikes[k]</code> over the full grid: 1 or 2 expiries give a 1-D axes array, and an odd count overruns the data.</li>
+<li><b>Materiality</b>: Plotting only. Callers (<code>examples/stovol/stovoltrain.py:241</code>, <code>ml-stovol-pricing*.ipynb</code>) use 6 expiries. Loud. Low.</li>
+<li><b>Fix</b>: Line 199, then right after <code>k = ...</code> at line 204:<pre>fig, axs = plt.subplots(num_rows, num_cols, layout=&quot;constrained&quot;, squeeze=False)
+...
+            if k &gt;= num_charts:
+                axs[i, j].axis(&#x27;off&#x27;)
+                continue</pre></li>
+</ul>
+<h3>#5 <code>sdevpy/llms/gpt/gpt.py:169,192</code> <code>load_model_from_path / save_model_to_path</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: Annotated <code>str|Path</code>, but both use <code>path / ...</code> (and <code>path.mkdir()</code>), so a <code>str</code> fails.</li>
+<li><b>Materiality</b>: The only caller (<code>gpt_model.py:106</code>) passes a <code>Path</code>. Loud API annoyance. Low.</li>
+<li><b>Fix</b>: First line of each function:<pre>path = Path(path)</pre></li>
+</ul>
+<h3>#9 <code>sdevpy/machinelearning/pytorch/learningmodel.py:114</code> <code>sample_test</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: At epoch 0 it overwrites <code>self.x_test</code>/<code>y_test</code> with their scaled tensors, so a second <code>train()</code> scales the test set twice.</li>
+<li><b>Materiality</b>: Only the diagnostic test loss is affected (set in the stovol notebooks). Low.</li>
+<li><b>Fix</b>: Keep the scaled tensors separate (lines 118-119) and use them at 124-125:<pre>self.x_test_t = torch.tensor(self.x_scaler.transform(self.x_test), dtype=torch.float32).to(self.device)
+self.y_test_t = torch.tensor(self.y_scaler.transform(self.y_test), dtype=torch.float32).to(self.device)
+...
+y_pred_scaled = self.base_model(self.x_test_t)
+test_loss = self.loss(y_pred_scaled, self.y_test_t).item()</pre></li>
+</ul>
+<h3>#12 <code>sdevpy/timeseries/timeseriestools.py:78</code> <code>is_inverted_quote_bbg</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: <code>USDJPY</code> passes the <code>'USD' in key</code> check, <code>ccy = ''</code>, and <code>''</code> is reported as inverted instead of raising.</li>
+<li><b>Materiality</b>: Bad-input edge case on the cointegration tooling. Low.</li>
+<li><b>Fix</b>: After line 82:<pre>if len(ccy) != 3:
+    raise ValueError(f&quot;Unrecognized FX ticker (expected an XXXUSD-style Bloomberg ticker): {key}&quot;)</pre></li>
+</ul>
+<h3>#13 <code>sdevpy/volatility/impliedvol/models/cubicvol.py:190,193</code> <code>is_valid_right</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: <code>kurt=0</code> is accepted (the floor check at line 193 is skipped), but then <code>epsr=0</code> and the right wing falls linearly to the 0 floor instead of flattening at <code>vr</code>.</li>
+<li><b>Materiality</b>: Exact boundary value (bounds allow kurt in [-0.5, 3]), and CubicVol isn't the default section model. Low.</li>
+<li><b>Fix</b>: Line 190:<pre>if skew &lt; 0.0 or kurt &lt;= 0.0 or vr &lt; 0.0:</pre></li>
+</ul>
+<h3>#14 <code>sdevpy/volatility/localvol/localvol.py:287</code> <code>VectorLocalVol.__init__</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: The base class sorts sections and <code>t_grid</code>, but <code>vol_grid</code> keeps the input order, so <code>update_vol</code>/<code>_refresh_sections</code> pair sorted times with unsorted vols.</li>
+<li><b>Materiality</b>: The main caller (<code>black_calib.py:65</code>) passes sorted expiries, and <code>update_vol</code> has no library caller. Unsorted input only. Low.</li>
+<li><b>Fix</b>: After <code>super().__init__(sections, **kwargs)</code> (line 300):<pre>self.vol_grid = [s.vol for s in self.sections]</pre></li>
+</ul>
+<h3>#16 <code>sdevpy/maths/interpolation.py:94</code> <code>CubicSplineInterpolator.__init__</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: <code>self.interp = None</code> runs after <code>super().__init__</code> has built the spline, so <code>create_interpolator('cubicspline', x_grid=..., y_grid=...).value(x)</code> raises <code>TypeError</code>.</li>
+<li><b>Materiality</b>: The library path (<code>create_interpolation</code> + <code>set_data</code>) is unaffected. Direct construction with data only. Loud. Low.</li>
+<li><b>Fix</b>: Move line 94 above line 93, as in <code>BSplineInterpolator</code>:<pre>self.interp = None
+super().__init__(**kwargs)</pre></li>
+</ul>
+<h3>#17 <code>sdevpy/maths/interpolation.py:178,186</code> <code>StepInterpolator.value</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: <code>[self.y_grid[i] for i in indices]</code> indexes <code>y_grid</code> with rows for 2-D input and raises <code>TypeError</code>.</li>
+<li><b>Materiality</b>: 1-D/scalar use works. Loud. Low.</li>
+<li><b>Fix</b>: Replace both <code>ilen</code> branches (lines 174-178 and 182-186) with:<pre>y = np.asarray(self.y_grid)[indices]</pre></li>
+</ul>
+<h3>#18 <code>sdevpy/maths/interpolation.py:200</code> <code>LinearInterpolator.initialize</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: Only duplicates are rejected, so an unsorted <code>x_grid</code> reaches <code>np.interp</code>, which silently returns wrong values.</li>
+<li><b>Materiality</b>: Silent, but every library caller builds sorted grids (yield curve and LV sections sort first). Misuse guard. Low.</li>
+<li><b>Fix</b>: Lines 200-201:<pre>if np.any(np.diff(self.x_grid) &lt;= 0):
+    raise ValueError(&quot;x_grid must be strictly increasing&quot;)</pre></li>
+</ul>
+<h3>#20 <code>sdevpy/calibration/eq/eqforward.py:39</code> <code>EqForwardCurve.calibrate (&#x27;yield&#x27; mode)</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: One node per pillar and no t=0 node, so a single-pillar curve raises (<code>ValueError</code> for splines, <code>IndexError</code> for linear).</li>
+<li><b>Materiality</b>: Non-default mode, single-pillar input. Loud. Low.</li>
+<li><b>Fix</b>: Line 39:<pre>interp_type = &#x27;step&#x27; if len(int_times) == 1 else self.interp_type
+self.interp = itp.create_interpolation(interp=interp_type, l_extrap=&#x27;flat&#x27;, r_extrap=&#x27;flat&#x27;)</pre></li>
+</ul>
+<h3>#21 <code>sdevpy/volatility/impliedvol/models/tssvi1.py:151, tssvi2.py:140</code> <code>check_global_params</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: For chi &lt; 0 the variance extremum at t* = tau - (v0² - vinf²)/chi is tested without checking t* &gt; 0, so valid upward-sloping term structures (v0 &lt; vinf, t* in the past) get the death penalty.</li>
+<li><b>Materiality</b>: Restricts the reachable parameter space in TsSvi calibration (an unnecessary constraint, not wrong prices). Low.</li>
+<li><b>Fix</b>: TsSvi1 line 151 (use <code>tau_v</code> at TsSvi2 line 140):<pre>if tau - v_diff / chi &gt; 0.0 and fext &lt; tol:</pre></li>
+</ul>
+<h3>#22 <code>sdevpy/volatility/impliedvol/models/tssvi1.py:142, tssvi2.py:130</code> <code>check_global_params</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: <code>isequal(chi, tol)</code> tests chi == 1e-6, so the chi ~ 0 skip never fires: chi = 0 with tau &lt; 1e-6 is rejected, and a tiny negative chi goes through the extremum formula (overflow risk).</li>
+<li><b>Materiality</b>: Edge of the parameter space (the tau lower bound is 0.1). Low.</li>
+<li><b>Fix</b>: Both lines:<pre>if is_ok and not isequal(chi, 0.0, tol):</pre></li>
+</ul>
+<h3>#23 <code>sdevpy/analytics/schadner.py:238-239,245-246</code> <code>implied_vol_schadner</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: Annotated <code>npt.ArrayLike</code>, but uses <code>strike &gt;= fwd</code> and <code>fwd_price - fwd + strike</code> on the raw inputs, so list strikes or prices raise <code>TypeError</code>, including through <code>black.implied_vol</code>.</li>
+<li><b>Materiality</b>: <code>black.implied_vol</code> is mainstream, but library callers pass scalars or arrays. Loud, with an obvious workaround. Low. Location refined (was <code>:235</code>).</li>
+<li><b>Fix</b>: First line of the function body (line 235):<pre>strike, fwd, fwd_price = (np.asarray(z, dtype=float) for z in (strike, fwd, fwd_price))</pre></li>
+</ul>
+<h3>#24 <code>sdevpy/calibration/rates/yieldcurve.py:86</code> <code>InterpolatedYieldCurve.set_data</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: <code>dates[0] &lt;= self.valdate</code> is checked before sorting, so a past date anywhere but first is accepted and silently becomes a node at negative time.</li>
+<li><b>Materiality</b>: Silent, but only on malformed input (for example an unsorted pillar file through <code>yieldcurve.py:235</code>). Low.</li>
+<li><b>Fix</b>: Line 86:<pre>if min(dates) &lt;= self.valdate:</pre></li>
+</ul>
+<h3>#25 <code>sdevpy/calibration/rates/yieldcurve.py:98</code> <code>InterpolatedYieldCurve.set_data (&#x27;zerorate&#x27;)</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: One node per pillar and no t=0 node, so a single-pillar zero-rate curve raises (<code>IndexError</code> linear, <code>ValueError</code> splines) instead of being flat.</li>
+<li><b>Materiality</b>: Single-pillar edge case. Loud. Low.</li>
+<li><b>Fix</b>: After line 100:<pre>if len(times) == 1:
+    times, data_y = np.append(times, times[0] + 1.0), np.repeat(data_y, 2)</pre></li>
+</ul>
+<h3>#27 <code>sdevpy/llms/transformers_model.py:101-102</code> <code>TransformersModel.unload</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: <code>del self.model</code> / <code>del self.tokenizer</code> remove the attributes instead of resetting them to <code>None</code>, so <code>underlying_model()</code> and a second <code>unload()</code> raise <code>AttributeError</code>.</li>
+<li><b>Materiality</b>: <code>llmfactory.run_instruction</code> unloads only once, so it isn't hit. Reuse after unload fails loudly. Low. Newly classified.</li>
+<li><b>Fix</b>: Lines 101-102:<pre>self.model = None
+self.tokenizer = None</pre></li>
+</ul>
+<h3>#28 <code>sdevpy/market/eq/eqforwarddata.py:30</code> <code>EqForwardData.dump_data</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: Writes the raw <code>np.asarray</code> forward. With all-integer forwards this is <code>np.int64</code>, which <code>json</code> can't serialize, so <code>dump</code> raises <code>TypeError</code>.</li>
+<li><b>Materiality</b>: <code>dump</code>/<code>dump_data</code> have no library caller. Loud. Low.</li>
+<li><b>Fix</b>: Line 30:<pre>pillar = {&#x27;expiry&#x27;: expiry_str, &#x27;forward&#x27;: float(forward)}</pre></li>
+</ul>
+<h3>#29 <code>sdevpy/market/dataset.py:42-43,82</code> <code>MarketDataSet.with_overrides / clear</code> (Easy)</h3>
+<ul>
+<li><b>Bug</b>: Overrides live only in the cache, so <code>clear()</code> on a bumped dataset drops them and later lookups silently return unbumped values.</li>
+<li><b>Materiality</b>: Would be silent, but nothing calls <code>with_overrides</code> or <code>MarketDataSet.clear</code> yet. Latent. Low.</li>
+<li><b>Fix</b>: Keep the overrides separately:<pre># __init__
+self._overrides = {}
+# with_overrides, after line 43
+bumped._overrides = dict(overrides)
+# clear (line 82)
+self._cache.clear()
+self._cache.update(self._overrides)</pre></li>
+</ul>
+
+<h2>Changes to known_bugs.md</h2>
+<ul>
+<li>#26: added Materiality <b>Medium</b> and Difficulty <b>Easy</b>, plus a note on reach (<code>make_leg_schedule</code>, <code>make_bond_scheduler(stub='long_front')</code>).</li>
+<li>#27: added Materiality <b>Low</b> and Difficulty <b>Easy</b>.</li>
+<li>#23: location <code>schadner.py:235</code> changed to <code>:238-239,245-246</code> (235 is <code>if is_call:</code>; the raw-input operations are on the cited lines).</li>
+<li>#13: location <code>cubicvol.py:190</code> changed to <code>:190,193</code> (193 is where the floor check is skipped; 190 is where the fix goes).</li>
+<li>#3: description corrected, now "1 or 2 expiries" give a 1-D axes array (was "2").</li>
+<li>#23, #24, #25, #28, #29: provisional Low/Easy confirmed, no change.</li>
+<li>No entries removed. All cited xfail node ids exist (including the schadner, yieldcurve, eqforwarddata and marketdata ones), and each still XFAILs when run. #15 isn't in the file (numbering gap), so 28 entries are open, not 29.</li>
+</ul>
+<footer>Commit c5d28a6+dirty · <code>claude/known_bugs.md</code></footer>
+</body>
+</html>

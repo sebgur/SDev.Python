@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+import logging
 from sdevpy.maths.optimization import (
     create_optimizer, create_bounds, SciPyOptimizer, MultiOptimizer, record_history
 )
@@ -65,3 +66,50 @@ def test_optimizer_record_history_stores_x_and_f():
     f(np.array([3.0]))
     assert f.history[0]['x'][0] == 3.0
     assert f.history[0]['f'] == 9.0
+
+
+def test_optimizer_eps_option():
+    opt = create_optimizer('L-BFGS-B', eps=1e-7)
+    assert opt.options['eps'] == 1e-7
+    assert opt.minimize(quadratic, x0=[0.0, 0.0]).fun < 1e-8
+
+
+def test_optimizer_unrecognized_method_at_minimize():
+    opt = create_optimizer('Powell')
+    opt.method_ = 'Simplex'
+    with pytest.raises(ValueError, match="Method Simplex not recognized"):
+        opt.minimize(quadratic, x0=[0.0, 0.0])
+
+
+def test_multi_optimizer_continues_then_stops(caplog):
+    # mtol never reached: every method runs and the last result is returned
+    opt = MultiOptimizer(methods=['Nelder-Mead', 'Powell'], mtol=-1.0)
+    with caplog.at_level(logging.INFO, logger='sdevpy.maths.optimization'):
+        result = opt.minimize(quadratic, x0=[0.0, 0.0])
+    assert "Continuing" in caplog.text and "Stopping" in caplog.text
+    assert result.fun < 1e-6
+    assert opt.total_nfev > result.nfev
+
+
+def test_record_history_disabled_and_verbose(caplog):
+    @record_history(enabled=False)
+    def f(x):
+        return x[0] ** 2
+
+    assert f(np.array([2.0])) == 4.0 and f.history == []
+    f.recorder['enabled'] = True
+    f(np.array([3.0]))
+    assert len(f.history) == 1
+
+    @record_history(verbose=True)
+    def g(x):
+        return x[0] ** 2
+
+    with caplog.at_level(logging.INFO):
+        g(np.array([3.0]))
+    assert "Eval 1" in caplog.text
+
+
+def test_scipy_optimizer_unknown_method_raises():
+    with pytest.raises(ValueError, match="Method Simplex not found in SciPy"):
+        SciPyOptimizer('Simplex')

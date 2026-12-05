@@ -10,7 +10,8 @@ from sdevpy.calibration.eq import eqvolsurface as eqvs
 from sdevpy.calibration.eq import eqforward as eqf
 from sdevpy.market.fixings import FixingHandler, data_file
 from sdevpy.market.spot import SpotData
-
+from sdevpy.market import correlations as mcorr
+from sdevpy.market.spot import spotdata_from_file
 
 class ConstDiscountCurve:
     """ Test double: flat continuously-compounded discount curve, tagged with the name
@@ -250,5 +251,83 @@ def test_get_fxforwardcurve_rejects_mismatched_market_date():
         calib.get_fxforwardcurve('EURUSD', mkt)
 
 
-if __name__ == "__main__":
-    test_eqoption_strikes()
+################## MarketDataSet overrides (scenario bumps) #########################################
+class _CountingSource:
+    """ Minimal source: spot = 100 + number of loads so far, to see what was (re)loaded """
+    def __init__(self):
+        self.n_loads = 0
+
+    def get_spotdata(self, name, date):
+        self.n_loads += 1
+        return SpotData(date, 100.0 + self.n_loads, name=name)
+
+
+def _base_set():
+    src = _CountingSource()
+    return MarketDataSet(dt.datetime(2025, 12, 15), src), src
+
+
+def test_dataset_caches_raw_loads():
+    base, src = _base_set()
+    assert base.get_spot('ABC') == base.get_spot('ABC') == 101.0
+    assert src.n_loads == 1
+
+
+def test_with_overrides_replaces_only_the_given_dtos():
+    base, src = _base_set()
+    assert base.get_spot('ABC') == 101.0
+    bumped = base.with_overrides({('spot', 'XYZ'): SpotData(base.date, 5.0, name='XYZ')})
+    assert bumped.get_spot('XYZ') == 5.0
+    assert bumped.get_spot('ABC') == 101.0  # shared with the base, not reloaded
+    assert src.n_loads == 1
+    assert bumped.get_spot('KLM') == 102.0  # loaded through the base, and cached there too
+    assert base.get_spot('KLM') == 102.0 and src.n_loads == 2
+    assert base.get_spot('XYZ') == 103.0  # the base is not bumped
+
+
+def test_clear_reloads_from_source():
+    base, src = _base_set()
+    base.get_spot('ABC')
+    base.clear()
+    assert base.get_spot('ABC') == 102.0 and src.n_loads == 2
+
+
+@pytest.mark.xfail(strict=True, reason="Bug #29: MarketDataSet.clear() on a bumped dataset also drops its overrides")
+def test_clear_keeps_overrides():
+    base, _ = _base_set()
+    bumped = base.with_overrides({('spot', 'XYZ'): SpotData(base.date, 5.0, name='XYZ')})
+    bumped.clear()
+    assert bumped.get_spot('XYZ') == 5.0
+
+
+################## SpotData and correlation files ###################################################
+def test_spotdata_dump_and_reload(tmp_path):
+    valdate = dt.datetime(2025, 12, 15)
+    snap = valdate + dt.timedelta(hours=16, minutes=30)
+    spot = SpotData(valdate, 123.45, name='ABC', snapdate=snap)
+    file = tmp_path / 'spot.json'
+    spot.dump(str(file))
+    loaded = spotdata_from_file(file)
+    assert (loaded.name, loaded.value, loaded.valdate, loaded.snapdate) == ('ABC', 123.45, valdate, snap)
+
+
+def test_add_and_get_correlations(tmp_path):
+    date = dt.datetime(2025, 12, 15)
+    mcorr.data_file(date, tmp_path).write_text("pair,corr\n")
+    mcorr.add_correlations(date, ['ABC', 'XYZ'], ['KLM', 'KLM'], [0.4, -0.2], folder=tmp_path)
+    mcorr.add_correlations(date, ['ABC'], ['XYZ'], [0.1], folder=tmp_path)
+    corr = mcorr.get_correlations(['ABC', 'KLM', 'XYZ'], date, folder=tmp_path)
+    ref = np.array([[1.0, 0.4, 0.1], [0.4, 1.0, -0.2], [0.1, -0.2, 1.0]])
+    np.testing.assert_allclose(corr, ref, rtol=0, atol=0)
+
+
+def test_add_correlations_size_mismatch_raises(tmp_path):
+    with pytest.raises(ValueError, match="Incompatible sizes"):
+        mcorr.add_correlations(dt.datetime(2025, 12, 15), ['ABC'], ['KLM', 'XYZ'], [0.4], folder=tmp_path)
+
+
+def test_get_correlations_missing_pair_raises(tmp_path):
+    date = dt.datetime(2025, 12, 15)
+    mcorr.data_file(date, tmp_path).write_text("pair,corr\nABC-KLM,0.4\n")
+    with pytest.raises(KeyError, match="not found in correlation file"):
+        mcorr.get_correlations(['ABC', 'KLM', 'XYZ'], date, folder=tmp_path)

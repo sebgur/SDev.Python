@@ -9,6 +9,8 @@ from sdevpy.utilities.calendars import BDC
 from sdevpy.utilities.daycounts import DayCount
 from sdevpy.utilities import schedules as sch
 from sdevpy.tests.conftest import staticdata_path
+from sdevpy.conventions import repository as rp
+
 
 SOFR = {"notes": "", "currency": "USD", "kind": "OVERNIGHT", "tenor": None, "daycount": "ACT360",
         "calendar": "USGOV", "fixing_lag": 0, "publication_lag": 1, "bdc": "F", "eom": False}
@@ -221,3 +223,33 @@ def test_basis_swap_parsing():
 def test_basis_swap_validation(data, message):
     with pytest.raises(ConventionError, match=message):
         ConventionRepository.from_dict(data)
+
+
+@pytest.mark.parametrize('data, message', [
+    ({**BASE, "indices": [SOFR]}, "indices: expected an object keyed by id"),
+    ({**BASE, "deposits": {"USD.DEPO": [1]}}, "deposits.USD.DEPO: expected an object"),
+    (modified('swaps', 'USD.SOFR.SWAP', fixed_leg={"fixing_calendar": "XYZ"}),
+     "fixed_leg.fixing_calendar: unknown calendar 'XYZ'"),
+    (modified('basis_swaps', 'EUR.ESTR.6M.BASIS', spot_calendar="XYZ"), "spot_calendar: unknown calendar 'XYZ'"),
+])
+def test_structure_and_calendar_validation(data, message):
+    with pytest.raises(ConventionError, match=message):
+        ConventionRepository.from_dict(data)
+
+
+def test_optional_calendars_are_accepted():
+    data = modified('basis_swaps', 'EUR.ESTR.6M.BASIS', spot_calendar="EUR", leg1={"fixing_calendar": "EUR"})
+    conv = ConventionRepository.from_dict(data).basis_swap('EUR.ESTR.6M.BASIS')
+    assert conv.spot_calendar == "EUR" and conv.leg1.fixing_calendar == "EUR"
+
+
+def test_unknown_group_raises():
+    with pytest.raises(KeyError, match="Unknown convention group 'swapz'"):
+        ConventionRepository.from_dict(BASE).ids('swapz')
+
+
+@pytest.mark.parametrize('tp', [int | str | None, list])
+def test_unsupported_field_type_raises(tp):
+    """ Guards against a convention dataclass declaring a field type the parser can't read """
+    with pytest.raises(TypeError, match="p: unsupported field type"):
+        rp._convert(1, tp, "p")

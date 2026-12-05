@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 import scipy.optimize as opt
-from sdevpy.maths.leastsquares import LeastSquaresProblem, create_lsq_solver, ScalarLeastSquaresSolver
+from sdevpy.maths.leastsquares import (LeastSquaresProblem, create_lsq_solver, ScalarLeastSquaresSolver,
+    ScipyLeastSquaresSolver)
 
 
 B = np.array([0.8, 1.5, -0.4])
@@ -103,3 +104,19 @@ def test_unsupported_combinations():
         create_lsq_solver('L-BFGS-B').solve(LeastSquaresProblem(shift, np.zeros(3), constraints=[con]))
     with pytest.raises(ValueError):
         create_lsq_solver('bogus')
+
+
+def test_scipy_solver_rejects_unknown_method():
+    """ create_lsq_solver only routes trf/dogbox/lm here: the guard is for direct construction """
+    with pytest.raises(ValueError, match="Unknown least_squares method: SLSQP"):
+        ScipyLeastSquaresSolver('SLSQP')
+
+
+def test_scalar_solver_without_scaling():
+    res = ScalarLeastSquaresSolver('BFGS', x_scale=None, gtol=1e-10).solve(LeastSquaresProblem(shift, np.zeros(3)))
+    np.testing.assert_allclose(res.x, B, atol=1e-8)
+
+
+def test_scalar_solver_rejects_unknown_x_scale():
+    with pytest.raises(ValueError, match="Unknown x_scale: col"):
+        ScalarLeastSquaresSolver('BFGS', x_scale='col').solve(LeastSquaresProblem(shift, np.zeros(3)))

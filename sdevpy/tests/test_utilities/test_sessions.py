@@ -251,3 +251,41 @@ def test_previous_eod(x, ref):
 def test_previous_eod_live():
     now = dt.datetime(2026, 11, 18, 10, 0, tzinfo=NY)
     assert ssn.previous_eod('live', center="NEWYORK", now=now) == dt.date(2026, 11, 17)
+
+
+################## Date-input helpers ###############################################################
+NOW_LDN = dt.datetime(2026, 3, 4, 15, 0, tzinfo=dt.UTC)  # Wednesday, London session open
+
+
+def test_get_date_info_live():
+    info = ssn.get_date_info('live', 'LONDON', NOW_LDN)
+    assert info == {'session': dt.date(2026, 3, 4), 'islive': True, 'tm1eod': dt.date(2026, 3, 3)}
+
+
+def test_get_date_info_past_date():
+    info = ssn.get_date_info(dt.date(2026, 3, 2), 'LONDON', NOW_LDN)  # Monday: T-1 EOD is the Friday
+    assert info == {'session': dt.date(2026, 3, 2), 'islive': False, 'tm1eod': dt.date(2026, 2, 27)}
+
+
+def test_previous_eod_for_a_date():
+    assert ssn.previous_eod(dt.date(2026, 3, 2), 'NY') == dt.date(2026, 2, 27)
+
+
+@pytest.mark.parametrize("live", [None, 'live', 'NOW'])
+def test_previous_eod_live_inputs(live):
+    assert ssn.previous_eod(live, 'LONDON', NOW_LDN) == dt.date(2026, 3, 3)
+
+
+def test_previous_eod_invalid_string_raises():
+    with pytest.raises(ValueError, match="Invalid date input 'yesterday'"):
+        ssn.previous_eod('yesterday', 'LONDON')
+
+
+def test_resolve_date_input_defaults_to_system_clock():
+    session, is_live = ssn.resolve_date_input('live', 'FX')
+    assert isinstance(session, dt.date) and isinstance(is_live, bool)
+
+
+def test_get_center_accepts_center_object():
+    center = ssn.make_center('TOKYO')
+    assert ssn.get_center(center) is center

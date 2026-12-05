@@ -5,7 +5,7 @@ import dataclasses
 from sdevpy.utilities.calendars import BDC
 from sdevpy.utilities.daycounts import DayCount, icma_yearfraction, yearfraction
 from sdevpy.utilities import schedules as sch
-from sdevpy.conventions.bondconventions import UST, GILT, JGB, CAN
+from sdevpy.conventions.bondconventions import UST, GILT, JGB, CAN, US_CORP
 
 
 SOFR = sch.LegConvention('1Y', DayCount.ACT360, 'USD', pay_lag=2)
@@ -213,3 +213,47 @@ def test_coupon_schedule():
 def test_stub_complement_needs_daycount():
     with pytest.raises(ValueError):
         dataclasses.replace(JGB, stub_daycount=None)
+
+
+################## US corporates: 1/f per regular period, 30/360 over quasi-coupon pieces ###########
+US_CORP_ISSUE, US_CORP_MAT = dt.date(2026, 3, 1), dt.date(2031, 6, 15)
+
+
+def test_us_corp_regular_periods_are_one_over_frequency():
+    s = sch.make_bond_scheduler(US_CORP_ISSUE, US_CORP_MAT, US_CORP)
+    np.testing.assert_allclose(s.coupon_fraction[1:], 0.5, rtol=0, atol=1e-15)
+
+
+def test_us_corp_fixed_regular_periods_vs_plain_30_360():
+    # EOM schedule Feb/Aug: 30/360 on Feb 28 -> Aug 31 is 183/360, the fixed convention pays 1/f
+    s = sch.make_bond_scheduler(dt.date(2026, 2, 28), dt.date(2031, 8, 31), US_CORP)
+    plain = dataclasses.replace(US_CORP.leg, fixed_regular_periods=False)
+    starts, ends = s.accrual_dates()
+    k = int(np.flatnonzero(starts == np.datetime64('2027-02-28'))[0])
+    plain_alpha = sch.accrual_fractions([sch.to_date(starts[k])], [sch.to_date(ends[k])], plain, s.anchor)[0]
+    assert s.coupon_fraction[k] == 0.5
+    assert plain_alpha == pytest.approx(183.0 / 360.0, abs=1e-15)
+
+
+@pytest.mark.parametrize("stub, n_days", [('short_front', 104), ('long_front', 284)])
+def test_us_corp_irregular_first_coupon_is_30_360_over_pieces(stub, n_days):
+    # Long stub: 03-01 -> 06-15 (104) + full quasi-period 06-15 -> 12-15 (180)
+    s = sch.make_bond_scheduler(US_CORP_ISSUE, US_CORP_MAT, US_CORP, stub=stub)
+    assert s.coupon_fraction[0] == pytest.approx(n_days / 360.0, abs=1e-15)
+
+
+@pytest.mark.parametrize("start, end, n_days", [((2026, 12, 15), (2027, 2, 1), 46),
+                                                ((2026, 3, 1), (2026, 5, 1), 60),
+                                                ((2026, 3, 1), (2026, 6, 15), 104)])
+def test_us_corp_accrual_fraction(start, end, n_days):
+    s = sch.make_bond_scheduler(US_CORP_ISSUE, US_CORP_MAT, US_CORP)
+    assert s.accrual_fraction(dt.date(*start), dt.date(*end)) == pytest.approx(n_days / 360.0, abs=1e-15)
+
+
+@pytest.mark.parametrize("stub, ref", [('short_front', 106 / 365), ('long_front', 106 / 365 + 0.5)])
+def test_stub_daycount_without_complement(stub, ref):
+    # Broken part on stub_daycount (ACT/365F), full quasi-periods at 1/f; no market convention uses it yet
+    conv = dataclasses.replace(US_CORP, stub_daycount=DayCount.ACT365F)
+    s = sch.make_bond_scheduler(US_CORP_ISSUE, US_CORP_MAT, conv, stub=stub)
+    assert s.coupon_fraction[0] == pytest.approx(ref, abs=1e-15)
+    np.testing.assert_allclose(s.coupon_fraction[1:], 0.5, rtol=0, atol=1e-15)

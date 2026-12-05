@@ -1,5 +1,6 @@
 import numpy as np
 import datetime as dt
+import pytest
 from sdevpy.utilities import timegrids as tmg
 
 
@@ -112,8 +113,38 @@ def test_build_sparse_timegrid_long_term():
     assert np.allclose(test, ref, rtol=0.0, atol=1e-8)
 
 
-if __name__ == "__main__":
-    test_timegridbuilder_buckets()
-    # test_timegridbuilder_dates()
-    # test_timegridbuilder_times()
-    # test_model_time()
+def test_sparse_timegrid_negative_time_raises():
+    with pytest.raises(ValueError, match="Negative time requested"):
+        tmg.build_sparse_timegrid(-0.1)
+
+
+def test_sparse_timegrid_beyond_cutoff_raises():
+    with pytest.raises(ValueError, match="Unexpected large step grid"):
+        tmg.build_sparse_timegrid(150.0)
+
+
+def test_timegrid_builder_reset_and_upper_bound():
+    valdate = dt.datetime(2025, 12, 15)
+    builder = tmg.SimpleTimeGridBuilder()
+    builder.add_dates(valdate, [dt.datetime(2026, 6, 15), dt.datetime(2026, 12, 15), dt.datetime(2027, 12, 15)])
+    builder.clean()
+    assert builder.upper_bound(dt.datetime(2026, 12, 15)) == 1  # exactly on a pillar
+    assert builder.upper_bound(dt.datetime(2027, 3, 15)) == 2  # between pillars: upper one
+    assert builder.upper_bound(dt.datetime(2028, 3, 15)) == 3  # beyond the last pillar
+    builder.reset()
+    assert len(builder.get_grid()) == 0
+
+
+def test_simple_fine_grid_empty_below_one_point():
+    builder = tmg.SimpleTimeGridBuilder(points_per_year=1)
+    builder.add_grid(np.array([0.5]))
+    assert len(builder.fine_grid()) == 0
+    np.testing.assert_allclose(builder.complete_grid(), [0.5])
+
+
+@pytest.mark.parametrize("buckets", [None, []])
+def test_bucket_fine_grid_without_buckets_is_empty(buckets):
+    builder = tmg.BucketTimeGridBuilder(buckets=buckets)
+    builder.add_grid(np.array([1.0, 2.0]))
+    assert len(builder.fine_grid()) == 0
+    np.testing.assert_allclose(builder.complete_grid(), [1.0, 2.0])

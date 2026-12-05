@@ -4,6 +4,7 @@ import pytest
 import torch
 from torch import nn
 import tiktoken
+from unittest.mock import MagicMock
 from sdevpy.llms.gpt import attention as att
 from sdevpy.llms.gpt import gpt
 from sdevpy.llms.gpt import textgen as tg
@@ -560,3 +561,40 @@ def test_plot_losses(monkeypatch):
     assert ax1.get_xlabel() == "Epochs" and ax2.get_xlabel() == "Tokens seen"
     assert [line.get_label() for line in ax1.get_lines()] == ["Training loss", "Validation loss"]
     plt.close(fig)
+
+
+def test_gpt_model_chat_concatenates_message_contents(monkeypatch):
+    model = GptModel({"type": "gpt", "name": "x", "path": "unused"})
+    seen = {}
+
+    def fake_respond(prompt, **kwargs):
+        seen.update(prompt=prompt, kwargs=kwargs)
+        return "answer"
+
+    monkeypatch.setattr(model, "respond_prompt", fake_respond)
+    messages = [{"role": "system", "content": "Be brief."}, {"role": "user"}, {"role": "user", "content": "Why?"}]
+    assert model.chat(messages, max_tokens=5) == "answer"
+    assert seen == {"prompt": "Be brief.\n\nWhy?\n", "kwargs": {"max_tokens": 5}}
+
+
+def test_gpt_model_load_missing_path_raises(tmp_path):
+    model = GptModel({"type": "gpt", "name": "x", "path": tmp_path / "nowhere"})
+    with pytest.raises(ValueError, match="Model data path not found"):
+        model.load()
+
+
+def test_gpt_model_load_with_explicit_device(monkeypatch, tmp_path):
+    fake = MagicMock(config={'context_length': 64})
+    monkeypatch.setattr(gpt, "load_model_from_path", lambda path, device: fake)
+    model = GptModel({"type": "gpt", "name": "x", "path": tmp_path})
+    device = torch.device('cpu')
+    model.load(device=device)
+    assert model.device is device and model.ctx_length == 64 and model.path == tmp_path
+    fake.eval.assert_called_once()
+
+
+def test_gpt_model_load_without_context_length_raises(monkeypatch, tmp_path):
+    monkeypatch.setattr(gpt, "load_model_from_path", lambda path, device: MagicMock(config={}))
+    model = GptModel({"type": "gpt", "name": "x", "path": tmp_path})
+    with pytest.raises(ValueError, match="No context length found"):
+        model.load()
