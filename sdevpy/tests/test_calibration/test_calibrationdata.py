@@ -1,8 +1,8 @@
-""" Tests for the calibration data layer: source, dataset (cache + save) and repository (LRU) """
 import copy
 import pytest
 import datetime as dt
 import numpy as np
+from types import SimpleNamespace
 from sdevpy.pricingcontext import default_calibration_repository
 from sdevpy.calibration.source import CalibrationDataSource
 from sdevpy.calibration.filesource import CalibrationDataFileSource
@@ -124,6 +124,11 @@ class TestDatasetModels:
         lv = calib.get_localvol('ABC', 'BiExp', t_grid=t_grid)
         assert lv.t_grid == t_grid
 
+    def test_eqforwardcurve_rejects_another_market_date(self):
+        calib = CalibrationDataSet(VALDATE, InMemorySource())
+        with pytest.raises(ValueError, match="does not match calibration date"):
+            calib.get_eqforwardcurve('ABC', SimpleNamespace(date=VALDATE + dt.timedelta(days=1)))
+
 
 ##################### Dataset: get_localvol_or_new / get_local_vols ###############################
 
@@ -163,6 +168,14 @@ class TestLocalVolOrNew:
         calib = CalibrationDataSet(VALDATE, InMemorySource())
         with pytest.raises(ValueError, match="Could not find LV"):
             calib.get_local_vols(['ABC'], lv_map={})
+
+    def test_local_vols_without_lv_map(self):
+        calib, _ = _biexp_calib()
+        lvs = calib.get_local_vols(['ABC', 'ABC'], model_name='BiExp')
+        assert len(lvs) == 2 and lvs[0] is not lvs[1]
+        assert all(lv.dump_data()['sections'] == BIEXP_DATA['sections'] for lv in lvs)
+        inferred = calib.get_local_vols(['ABC'])  # model name from name_model_map
+        assert inferred[0].dump_data()['sections'] == BIEXP_DATA['sections']
 
 
 ##################### Dataset: saving #############################################################

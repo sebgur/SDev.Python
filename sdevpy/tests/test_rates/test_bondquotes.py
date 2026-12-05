@@ -126,3 +126,9 @@ def test_money_market_bills():
     y = yields_from_dirty(flatten(flows, 0.0), np.full(3, 99.0))
     for yi, bf in zip(y, flows, strict=True):
         assert yi == pytest.approx(yield_from_dirty(bf, 0.0, 99.0), abs=1e-12)
+
+
+def test_dirty_quote_is_its_own_target():
+    settle = settlement_date(VALDATE, UST)
+    note = bond_flows(make_bond_scheduler(dt.date(2026, 8, 15), dt.date(2036, 8, 15), UST), settle, VALDATE)
+    assert target_dirty(BondQuote(note, 0.04125, QuoteType.DIRTY, 100.25)) == 100.25

@@ -443,6 +443,33 @@ def test_diagnose_gradients_requires_setup(xy_data):
         model.diagnose_gradients(x, y)
 
 
+def _fitted_model(xy_data, dropout=0.0):
+    """ Fresh model with its scalers fitted, without training """
+    x, y = xy_data
+    model = _model(dropout)
+    model.x_scaler.fit(x)
+    model.y_scaler.fit(y)
+    return model
+
+
+def test_diagnose_gradients_with_dropout_uses_train_mode(xy_data):
+    x, y = xy_data
+    model = _fitted_model(xy_data, dropout=0.2)
+    model.base_model.eval()
+    stats = model.diagnose_gradients(x, y, batch_size=16, use_dropout=True)
+    assert model.base_model.training
+    assert len(stats) == 6
+
+
+def test_diagnose_gradients_skips_frozen_parameters(xy_data):
+    x, y = xy_data
+    model = _fitted_model(xy_data)
+    name, param = next(iter(model.base_model.named_parameters()))
+    param.requires_grad_(False)  # Never gets a .grad
+    stats = model.diagnose_gradients(x, y, batch_size=16, use_dropout=False)
+    assert name not in stats and len(stats) == 5
+
+
 def test_set_seed():
     set_seed(123)
     a = (np.random.rand(), torch.rand(1).item())

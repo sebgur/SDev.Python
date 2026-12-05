@@ -266,3 +266,30 @@ def test_logmix_from_file():
     params = ivol.params
     assert n_mix == 3
     assert len(params) == 19
+
+
+_FLAT_VAR = [1.0, 0.2, 0.2, 0.0, 1.0]        # beta, a, b, c, d: flat 20% vol
+_DECREASING_VAR = [1.0, 0.5, 0.1, 0.0, 0.5]  # vol falls from 50% to 10% fast enough for total variance to fall
+
+
+def test_logmix_density_is_the_pdf():
+    m = make_logmix1()
+    k = np.array([80.0, 100.0, 120.0])
+    np.testing.assert_array_equal(m.density(1.0, 100.0, k), m.pdf(1.0, k, 100.0))
+
+
+def test_logmix_check_params_first_shift_below_minus_one():
+    m = LogMix(n_mix=2)
+    m.update_params(_FLAT_VAR + [0.5, 3.0] + _FLAT_VAR)  # shift0 = -w1.n1 / w0 = -3
+    assert m.check_params() == (False, constants.FLOAT_INFTY)
+
+
+def test_logmix_check_params_negative_forward_variance():
+    """ The first component fails, so the scan stops early in both loops """
+    params = _DECREASING_VAR + [0.3, 0.0] + _FLAT_VAR
+    m = LogMix(n_mix=2, check_fwd_var=True)
+    m.update_params(params)
+    assert m.check_params() == (False, constants.FLOAT_INFTY)
+    m = LogMix(n_mix=2)  # The same parameters pass without the forward variance check
+    m.update_params(params)
+    assert m.check_params() == (True, 0.0)

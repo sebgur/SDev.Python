@@ -1,6 +1,7 @@
 import numpy as np
 import datetime as dt
 import pytest
+from types import SimpleNamespace
 from sdevpy.montecarlo.payoffs.basic import Trade, Instrument, Variance
 from sdevpy.montecarlo.payoffs.vanillas import make_vanilla_option
 from sdevpy.montecarlo.payoffs.exotics import WorstOfBarrier, make_basket_option, make_asian_option
@@ -214,3 +215,9 @@ def test_vanilla_surface_matches_black(vanilla_surface):
         np.testing.assert_allclose(prices['Call'][i], ref, rtol=0, atol=0.05)
         c, p = np.asarray(prices['Call'][i]), np.asarray(prices['Put'][i])
         assert (c - p + np.asarray(row))[0] == pytest.approx(fwds[i], abs=0.05)  # simulated forward
+
+
+def test_book_add_single_trade():
+    trade = SimpleNamespace(instrument='instrument')
+    book = bk.Book(trade)
+    assert book.trades == [trade] and book.instruments == ['instrument']

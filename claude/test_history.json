@@ -712,5 +712,21 @@
   "missing": 93,
   "coverage_pct": 99.06,
   "runtime_s": 15.0
+ },
+ {
+  "timestamp": "2026-12-05T19:58:44",
+  "commit": "123921a+dirty",
+  "machine": "Sebastiens-Mac-mini",
+  "tf_tests": false,
+  "tests": 2433,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 36,
+  "passed": 2397,
+  "statements": 9945,
+  "missing": 63,
+  "coverage_pct": 99.37,
+  "runtime_s": 15.0
  }
 ]

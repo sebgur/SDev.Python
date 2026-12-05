@@ -48,3 +48,9 @@ class TestFxForwardCurveMath:
         curve = self._make_curve(spot=1.10, for_rate=0.04, dom_rate=0.04)
         maturity = dt.datetime(2026, 8, 14)
         assert curve.value(maturity) == pytest.approx(1.10)
+
+    def test_value_float_matches_value_on_dates(self):
+        curve = self._make_curve(spot=1.10, for_rate=0.03, dom_rate=0.05)
+        dates = [dt.datetime(2026, 2, 12), dt.datetime(2027, 8, 12)]
+        times = np.asarray([(d - self.VALDATE).days / 365.0 for d in dates])
+        np.testing.assert_allclose(curve.value_float(times), [curve.value(d) for d in dates], rtol=1e-14)

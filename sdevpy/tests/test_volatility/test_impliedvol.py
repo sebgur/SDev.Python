@@ -7,6 +7,7 @@ from sdevpy.maths import constants
 from sdevpy.utilities import jsonmanager as jsm
 from sdevpy.volatility.impliedvol.impliedvol import ImpliedVol, LvMethod
 from sdevpy.volatility.impliedvol.optionsurface import OptionQuoteType
+from sdevpy.volatility.impliedvol.parametric_impliedvol import ParametricImpliedVol
 
 
 class _StubIv(ImpliedVol):
@@ -200,3 +201,24 @@ def test_impliedvol_shifted_black_volatility_conversions():
     svols = normal.shifted_black_volatility(t, k, f)
     np.testing.assert_allclose(black.price(t, k + shift, True, f + shift, svols),
                                bachelier.price(t, k, True, f, 0.006), rtol=1e-8)
+
+
+class _StubParametricIv(ParametricImpliedVol):
+    def calculate(self, t, k, is_call, f):
+        return np.zeros_like(k)
+
+    def dump_data(self):
+        return {}
+
+    def bounds(self, keep_feasible=False):
+        return None
+
+    def initial_point(self):
+        return [0.2]
+
+
+def test_parametric_default_check_params_accepts_any_parameters():
+    iv = _StubParametricIv()
+    iv.update_params([-1.0, 1e9])
+    assert iv.check_params() == (True, 0.0)
+    np.testing.assert_array_equal(iv.params, [-1.0, 1e9])

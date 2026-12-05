@@ -132,10 +132,6 @@ def test_mr_ts_rate_negative(mr_ts):
     assert mr_ts.get_mr_rate() < 0.0
 
 
-# def test_mr_ts_level_close_to_true_mean(mr_ts):
-#     assert abs(mr_ts.get_mr_level() - 100.0) < 2.0
-
-
 def test_mr_ts_current_level_is_last_value(mr_ts):
     s = _make_ou_series(sbar=100.0)
     obj = MeanRevertingTimeSeries(s)
@@ -159,3 +155,11 @@ def test_mr_ts_current_zscore_formula(mr_ts):
 def test_mr_ts_pvalues_in_unit_interval(mr_ts):
     assert 0.0 < mr_ts.get_const_pvalue() < 1.0
     assert 0.0 < mr_ts.get_series_pvalue() < 1.0
+
+
+def test_mr_ts_zscores_time_series(mr_ts):
+    z = mr_ts.get_zscores_time_series()
+    assert z.name == 'z score'
+    expected = (mr_ts.time_series - mr_ts.get_mr_level()) / mr_ts.get_stdev()
+    np.testing.assert_allclose(z.to_numpy(), expected.to_numpy(), rtol=1e-14)
+    assert z.iloc[-1] == mr_ts.get_current_zscore()

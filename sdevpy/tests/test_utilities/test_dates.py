@@ -323,5 +323,17 @@ def test_roll_day_does_not_drift_forward_monthly():
     assert roll_dates == ref
 
 
-if __name__ == "__main__":
-    test_tenor_advance()
+def test_today_is_midnight_of_the_local_date():
+    before = dt.date.today()
+    t = dts.today()
+    after = dt.date.today()
+    assert t.time() == dt.time.min and before <= t.date() <= after
+
+
+@pytest.mark.parametrize('kwargs, expected', [(dict(months=1), dt.datetime(2024, 2, 29)),
+                                              (dict(years=1, months=1), dt.datetime(2025, 2, 28)),
+                                              (dict(days=1), dt.datetime(2024, 2, 1)),
+                                              (dict(years=-1, days=-31), dt.datetime(2022, 12, 31))])
+def test_advance_int(kwargs, expected):
+    """ Years and months first (clipped to month end), then days """
+    assert dts.advance_int(dt.datetime(2024, 1, 31), **kwargs) == expected

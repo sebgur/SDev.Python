@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 from sdevpy.maths.rand.rng import gaussians, get_rng, MersenneTwister, Sobol, Halton, LatinHypercube
+from sdevpy.maths.rand.correlations import CorrelationEngine
 
 
 N, DIM = 64, 3
@@ -63,3 +64,16 @@ def test_rng_gaussians():
 
     with pytest.raises(ValueError):
         gaussians(num_steps=2, num_mc=10, num_factors=1, method='unknown')
+
+
+CORR = np.array([[1.0, 0.5, 0.2], [0.5, 1.0, 0.3], [0.2, 0.3, 1.0]])
+
+
+def test_correlate_normals():
+    eng = CorrelationEngine(CORR)
+    np.random.seed(7)
+    raw = np.random.normal(size=(100000, 3))
+    np.random.seed(7)
+    z = eng.correlate_normals(100000, 3)
+    np.testing.assert_allclose(z, raw @ eng.L.T, rtol=1e-14)
+    np.testing.assert_allclose(np.corrcoef(z.T), CORR, atol=0.01)
