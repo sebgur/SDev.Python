@@ -27,11 +27,11 @@ from sdevpy.volatility.impliedvol.models.logmix import (
     get_logmix_parameters
 )
 from sdevpy.maths import constants
+from sdevpy.volatility.impliedvol.impliedvol_factory import get_impliedvol_from_data, get_impliedvol_new
 
 
 # n_mix=1, flat vol term structure: beta=1, a=b=0.2, c=0, d=1 → stdev(t=1)=0.2
 _LOGMIX_PARAMS_1 = [1.0, 0.2, 0.2, 0.0, 1.0]
-
 _CALIB_NAME   = "ABC"
 _CALIB_DATE   = dt.datetime(2025, 12, 15)
 _CALIB_CONFIG = {'optimizer': 'SLSQP', 'tol': 1e-6}
@@ -692,3 +692,40 @@ def test_impliedvol_shifted_black_volatility_conversions():
     svols = normal.shifted_black_volatility(t, k, f)
     np.testing.assert_allclose(black.price(t, k + shift, True, f + shift, svols),
                                bachelier.price(t, k, True, f, 0.006), rtol=1e-8)
+
+
+_FACTORY_MODELS = [("tssvi1", TsSvi1, None), ("TsSvi2", TsSvi2, None), ("LOGMIX2", LogMix, 2), ("logmix3", LogMix, 3)]
+
+
+@pytest.mark.parametrize("name, cls, n_mix", _FACTORY_MODELS)
+def test_factory_new_model(name, cls, n_mix):
+    """ Fresh model of the right class, initialised at its initial point; name case ignored """
+    model = get_impliedvol_new(name)
+    assert type(model) is cls
+    if n_mix is not None:
+        assert model.n_mix == n_mix
+    np.testing.assert_array_equal(model.params, np.asarray(model.initial_point(), dtype=float))
+
+
+@pytest.mark.parametrize("name, cls, n_mix", _FACTORY_MODELS)
+def test_factory_from_data_round_trip(name, cls, n_mix):
+    """ dump_data -> get_impliedvol_from_data rebuilds the same model (dump types are mixed case) """
+    model = get_impliedvol_new(name)
+    rebuilt = get_impliedvol_from_data(model.dump_data())
+    assert type(rebuilt) is cls
+    if n_mix is not None:
+        assert rebuilt.n_mix == n_mix
+    np.testing.assert_array_equal(rebuilt.params, model.params)
+    assert rebuilt.dump_data() == model.dump_data()
+
+
+@pytest.mark.parametrize("data, match", [(None, "Null data"), ({'params': [0.1]}, "No type"),
+                                         ({'type': 'sabr', 'params': [0.1]}, "Unknown implied vol model")])
+def test_factory_from_data_raises(data, match):
+    with pytest.raises(ValueError, match=match):
+        get_impliedvol_from_data(data)
+
+
+def test_factory_new_unsupported_raises():
+    with pytest.raises(ValueError, match="Unsupported implied volatility model"):
+        get_impliedvol_new("logmix4")

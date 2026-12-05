@@ -215,8 +215,6 @@ copy styles from the previous report. Use only its classes:
 - `.cg` / `.ca` / `.cr` for green / amber / red change cells;
 - `.xf` for the xfail count badge in the status banner;
 - `.neg` for a negative coverage change badge in the status banner;
-- `.bar` containing a `<span>` with inline `width:P%` and `background` set to
-  #3fb950 (≥ 90%), #d29922 (≥ 50% and < 90%) or #f85149 (< 50%) for coverage bars;
 - `<h2>` for section titles, plain `<table>`, `<pre>` for code/tracebacks (escape
   `<`, `>`, `&`), `<footer>` for the footer.
 
@@ -247,9 +245,8 @@ copy styles from the previous report. Use only its classes:
    others neutral.
 4. **Top 10 files by untested lines** (table, in the script's order, i.e. most
    untested lines first). Column headers exactly `File`, `Total Lines`, `Untested`, `Coverage %`, in that order.
-   Render coverage % with a thin inline bar. Colour both the percentage text and the
-   bar by coverage: green (`.cg`, #3fb950) at 90% or above, amber (`.ca`, #d29922)
-   from 50% up to but excluding 90%, red (`.cr`, #f85149) below 50%.
+   Show coverage % as plain text only, no bar. Colour the percentage text by coverage: green (`.cg`, #3fb950) at 80% or above, amber (`.ca`, #d29922)
+   from 50% up to but excluding 80%, red (`.cr`, #f85149) below 50%.
 5. **Expected failures** (only if `xfails` is non-empty): `<h2>` titled
    `Expected failures (xfail)` and a table with headers `Test`, `Reason`, from
    `xfails`. Test names in amber (`.ca`). xfails never change the banner status;

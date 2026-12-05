@@ -460,3 +460,114 @@ def test_can_accrued_and_final_period():
     cpn, y = 0.0325, 0.031
     assert dirty_from_yield(bf, cpn, y) == pytest.approx((100 + 100 * cpn / 2) / (1 + y * 120 / 365), abs=1e-10)
     assert bonds.yield_from_dirty(bf, cpn, dirty_from_yield(bf, cpn, y)) == pytest.approx(y, abs=1e-12)
+
+
+LONG_SETTLE = dt.date(2026, 5, 15)
+LONG_VALDATE = dt.datetime(2026, 5, 14)
+
+
+def long_flows(valdate=LONG_VALDATE):
+    return bonds.bond_flows(BOND, LONG_SETTLE, valdate)
+
+
+def test_can_yield_basis():
+    """ CAN before the final period: the yield sees accrued and odd coupons on the leg day count """
+    bf = bond_flows(make_bond_scheduler(dt.date(2024, 6, 1), dt.date(2034, 12, 1), CAN), dt.date(2027, 8, 3))
+    assert bf.yield_alpha is not None
+    yb = bf.yield_basis()
+    np.testing.assert_array_equal(yb.alpha, bf.yield_alpha)
+    assert yb.accrued_fraction == bf.yield_accrued_fraction
+    assert yb.yield_alpha is None and yb.yield_basis() is yb
+    cpn, y = 0.0325, 0.031
+    shift = bonds.accrued_interest(bf, cpn) - bonds.accrued_interest(yb, cpn)
+    assert dirty_from_yield(bf, cpn, y) == pytest.approx(dirty_from_yield(yb, cpn, y) + shift, abs=1e-12)
+    assert bonds.yield_from_dirty(bf, cpn, dirty_from_yield(bf, cpn, y)) == pytest.approx(y, abs=1e-12)
+
+
+def test_interest_at_maturity_flows():
+    start, mat, settle = dt.date(2026, 1, 15), dt.date(2027, 1, 15), dt.date(2026, 4, 15)
+    bf = bonds.interest_at_maturity_flows(start, mat, settle, DayCount.ACT360, VALDATEOLD)
+    assert len(bf.payment) == 1 and bf.frequency == 1 and bf.simple_flows.tolist() == [True]
+    assert bf.alpha[0] == pytest.approx(365 / 360, abs=1e-14)
+    assert bf.periods[0] == pytest.approx(275 / 360, abs=1e-14)
+    assert bf.accrued_fraction == pytest.approx(90 / 360, abs=1e-14)
+    np.testing.assert_allclose(bf.pay_times, timegrids.model_time(VALDATEOLD, bf.payment), rtol=0, atol=0)
+    c, y = 0.04, 0.035
+    expected = 100 * (1 + c * 365 / 360) / (1 + y * 275 / 360)
+    assert dirty_from_yield(bf, c, y) == pytest.approx(expected, abs=1e-12)
+    assert bonds.interest_at_maturity_flows(start, mat, start, DayCount.ACT360).accrued_fraction == 0.0
+    assert bonds.interest_at_maturity_flows(start, mat, start, DayCount.ACT360).pay_times is None
+    with pytest.raises(ValueError, match="matured"):
+        bonds.interest_at_maturity_flows(start, mat, mat, DayCount.ACT360)
+
+
+def test_treasury_yield():
+    """ Simple interest to the next coupon, (1 + y/2) per period from there """
+    bf, c, y = long_flows(), COUPON, 0.042
+    x = bf.yield_exponents
+    expected = np.sum(bonds.cashflows(bf, c) / (1 + y * x[0] / 2) * (1 + y / 2) ** -(x - x[0]))
+    tsy = YieldType.TREASURY
+    assert dirty_from_yield(bf, c, y, kind=tsy) == pytest.approx(expected, abs=1e-11)
+    assert dirty_from_yield(bf, c, y, kind=tsy) != pytest.approx(dirty_from_yield(bf, c, y), abs=1e-6)
+    p = bonds.dirty_from_yield(bf, c, y, kind=tsy)
+    assert bonds.yield_from_dirty(bf, c, p, kind=tsy) == pytest.approx(y, abs=1e-13)
+    h, h2 = 1e-5, 1e-3
+    pf = lambda yy: bonds.dirty_from_yield(bf, c, yy, kind=tsy)  # noqa: E731
+    assert bonds.modified_duration(bf, c, y, kind=tsy) == pytest.approx(-(pf(y + h) - pf(y - h)) / (2 * h) / p,
+                                                                       rel=1e-8)
+    assert bonds.convexity(bf, c, y, kind=tsy) == pytest.approx((pf(y + h2) - 2 * p + pf(y - h2)) / h2 ** 2 / p,
+                                                               rel=1e-5)
+
+
+def test_jp_compound_yield():
+    """ Street formula with exponents 2 x simple_yield_time to each coupon date """
+    bf = bond_flows(make_bond_scheduler(dt.date(2025, 3, 20), dt.date(2035, 3, 20), JGB), SETTLE)
+    c, y, jpc = 0.015, 0.014, YieldType.JP_COMPOUND
+    expected = np.sum(bonds.cashflows(bf, c) * (1 + y / 2) ** (-2 * bf.coupon_times))
+    assert dirty_from_yield(bf, c, y, kind=jpc) == pytest.approx(expected, abs=1e-11)
+    p = dirty_from_yield(bf, c, y, kind=jpc)
+    assert bonds.yield_from_dirty(bf, c, p, kind=jpc) == pytest.approx(y, abs=1e-13)
+    with pytest.raises(ValueError, match="coupon_times"):
+        dirty_from_yield(dataclasses.replace(bf, coupon_times=None), c, y, kind=jpc)
+
+
+def test_clean_yield_round_trip():
+    bf, c = long_flows(), COUPON
+    clean = bonds.clean_from_yield(bf, c, 0.045)
+    assert clean == pytest.approx(dirty_from_yield(bf, c, 0.045) - bonds.accrued_interest(bf, c), abs=1e-12)
+    assert bonds.yield_from_clean(bf, c, clean) == pytest.approx(0.045, abs=1e-13)
+
+
+def test_curve_functions_require_valdate():
+    bf, df = long_flows(None), make_curve().discount_float
+    for fn in (lambda: par_coupon(bf, df), lambda: bonds.dirty_from_zspread(bf, COUPON, df, 0.01),
+               lambda: bonds.z_spread(bf, COUPON, 100.0, df)):
+        with pytest.raises(ValueError, match="valdate"):
+            fn()
+
+
+def test_no_convergence_raises():
+    bf, df = long_flows(), make_curve().discount_float
+    with pytest.raises(RuntimeError, match="Yield did not converge"):
+        bonds.yield_from_dirty(bf, COUPON, 95.0, max_iter=1)
+    with pytest.raises(RuntimeError, match="Z-spread did not converge"):
+        bonds.z_spread(bf, COUPON, 95.0, df, max_iter=1)
+    flows, coupons = make_instruments()
+    ff = flatten(flows, coupons)
+    with pytest.raises(RuntimeError, match="Yields did not converge"):
+        yields_from_dirty(ff, dirty_prices(ff, make_curve().discount_float), max_iter=1)
+
+
+def test_macaulay_duration_needs_street_yield():
+    with pytest.raises(ValueError, match="street"):
+        bonds.macaulay_duration(long_flows(), COUPON, 0.04, kind=YieldType.SIMPLE)
+
+
+def test_g_spread_simple_government_convention():
+    """ JGB convention: simple yield of the bond minus the simple par yield, no compounding conversion """
+    maturity = dt.date(2035, 12, 20)
+    bf = bond_flows(make_bond_scheduler(dt.date(2025, 6, 20), maturity, JGB), SETTLE, VALDATEOLD)
+    c, dirty = 0.015, 99.0
+    expected = (bonds.yield_from_dirty(bf, c, dirty, kind=YieldType.SIMPLE)
+                - par_yield(maturity, SETTLE, JGB, gov_df, VALDATEOLD))
+    assert g_spread(bf, c, dirty, gov_df, maturity, JGB, VALDATEOLD) == pytest.approx(expected, abs=1e-15)
