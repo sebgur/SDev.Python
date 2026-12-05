@@ -3,6 +3,7 @@ import datetime as dt
 import json
 import numpy as np
 import pytest
+from concurrent.futures import ThreadPoolExecutor
 from scipy.stats import norm
 from sdevpy.utilities import dates as dts
 from sdevpy.utilities import jsonmanager as jsm
@@ -13,6 +14,8 @@ from sdevpy.volatility.fx.fxvolcalib import FxVolCalibrator
 from sdevpy.volatility.fx.fxstrangle import wingvols_from_butterfly
 from sdevpy.volatility.fx.fxvannavolga import VannaVolgaSmile
 from sdevpy.volatility.fx.fxdeltastrike import strike_from_delta
+from sdevpy.volatility.fx import fxcalibbatch
+
 
 PAIR = 'USDJPY'
 VALDATE = dt.datetime(2025, 12, 15)
@@ -399,3 +402,61 @@ def test_vol_at_delta_unreachable_call_delta_raises(calibrated, report):
     df_f, df_d, _, _ = tenor_inputs(calibrated, r)
     with pytest.raises(ValueError, match="No valid strike"):
         calibrated._vol_at_delta(_FlatSmile(0.5), r['expiry'], df_f, df_d, 0.95, True, 0.5, False)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Batch calibration (fxcalibbatch)
+# ---------------------------------------------------------------------------------------------------------------
+@pytest.fixture
+def thread_pool(monkeypatch):
+    """ Run the batch in threads: same code path, no process spawn cost, and coverage sees the workers """
+    monkeypatch.setattr(fxcalibbatch, "ProcessPoolExecutor", ThreadPoolExecutor)
+
+
+def test_calibrate_one_matches_calibrator(report):
+    out = fxcalibbatch._calibrate_one(PAIR, VALDATE, default_market_repository, default_calibration_repository)
+    assert json.dumps(out, default=str) == json.dumps(report, default=str)
+
+
+def test_calibrate_batch_all_combinations(thread_pool, report):
+    """ Every (pair, date) gets an entry; failures (non-conventional pair, date without quotes) give None """
+    bad_date = dt.datetime(2025, 12, 16)
+    res = fxcalibbatch.calibrate_batch([PAIR, 'JPYUSD'], [VALDATE, bad_date], default_market_repository,
+                                       default_calibration_repository, max_workers=2)
+    assert set(res) == {(p, d) for p in (PAIR, 'JPYUSD') for d in (VALDATE, bad_date)}
+    assert json.dumps(res[(PAIR, VALDATE)], default=str) == json.dumps(report, default=str)
+    assert res[(PAIR, bad_date)] is None
+    assert res[('JPYUSD', VALDATE)] is None and res[('JPYUSD', bad_date)] is None
+
+
+def test_calibrate_batch_logs_failures(thread_pool, caplog):
+    with caplog.at_level("ERROR", logger=fxcalibbatch.__name__):
+        res = fxcalibbatch.calibrate_batch(['JPYUSD'], [VALDATE], default_market_repository,
+                                           default_calibration_repository)
+    assert res == {('JPYUSD', VALDATE): None}
+    assert "Calibration failed for JPYUSD" in caplog.text and "not in conventional order" in caplog.text
+
+
+def test_calibrate_batch_default_workers(monkeypatch):
+    """ max_workers defaults to os.cpu_count(); empty task list returns an empty dict """
+    seen = {}
+
+    class _Pool(ThreadPoolExecutor):
+        def __init__(self, max_workers=None):
+            seen['max_workers'] = max_workers
+            super().__init__(max_workers=max_workers)
+
+    monkeypatch.setattr(fxcalibbatch, "ProcessPoolExecutor", _Pool)
+    monkeypatch.setattr(fxcalibbatch.os, "cpu_count", lambda: 3)
+    assert fxcalibbatch.calibrate_batch([], [VALDATE], default_market_repository, default_calibration_repository) == {}
+    assert seen['max_workers'] == 3
+
+
+def test_calibrate_batch_in_processes(report):
+    """ Real process pool: factories, worker function, report and worker exceptions all cross the process boundary """
+    bad_date = dt.datetime(2025, 12, 16)
+    res = fxcalibbatch.calibrate_batch([PAIR], [VALDATE, bad_date], default_market_repository,
+                                       default_calibration_repository, max_workers=2)
+    assert set(res) == {(PAIR, VALDATE), (PAIR, bad_date)}
+    assert json.dumps(res[(PAIR, VALDATE)], default=str) == json.dumps(report, default=str)
+    assert res[(PAIR, bad_date)] is None
