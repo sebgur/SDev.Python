@@ -75,7 +75,8 @@ concise, skip basics.
 2. Run the summary script below exactly once per run (it appends to the history).
    Its JSON output is the source of every number in the report.
 3. If everything passes: final message is
-   `No problems, all N tests passed (S skipped, X xfailed). Coverage C% (Δ ±D pts). Runtime T s (±P%). TF tests included|excluded.`
+   `No problems: P passed, S skipped, X xfailed (N tests). Coverage C% (Δ ±D pts). Runtime T s (±P%). TF tests excluded.`
+   (write `TF tests included.` instead when the run used `--run-tf`)
    (omit the Δ / ±P parts when there is no previous value). Write the HTML report (without failure
    sections) and stop.
 4. For each failing or erroring test:
@@ -151,9 +152,11 @@ except (FileNotFoundError, json.JSONDecodeError):
     history = []
 prev = history[-1] if history else None
 
+# Coverage drops smaller than 0.10 pts are ignored (noise)
+coverage_drop = prev is not None and round(pct - prev['coverage_pct'], 2) <= -0.10
 if counts['failures'] + counts['errors'] > 0:
     status = 'red'
-elif prev is not None and pct < prev['coverage_pct']:
+elif coverage_drop:
     status = 'amber'
 else:
     status = 'green'
@@ -186,12 +189,13 @@ if prev_rt is not None:
 
 history.append(entry)
 json.dump(history, open(hist_path, 'w'), indent=1)
-print(json.dumps(dict(status=status, current=entry, previous=prev, delta=delta,
+print(json.dumps(dict(status=status, coverage_drop=coverage_drop, current=entry, previous=prev, delta=delta,
                       runtime=rt, xfails=xfails, top10_untested=top10), indent=1))
 ```
 Coverage is measured on library code only (sdevpy/tests excluded; pyproject
 `[tool.coverage.run] omit` also applies). `status` is: red if any test failed or
-errored, otherwise amber if coverage % dropped versus the previous run, otherwise
+errored, otherwise amber if `coverage_drop` (coverage fell by 0.10 pts or more versus
+the previous run; smaller drops are ignored), otherwise
 green (same or higher, or first run).
 Runtime is the pytest session time (with coverage on), compared with the last run
 on the same machine with the same TF setting (`current.tf_tests`) and scaled by the test count (`expected_s`). `runtime.status`:
@@ -210,13 +214,20 @@ copy styles from the previous report. Use only its classes:
   `<h1>` and optional `<p>` lines;
 - `.cg` / `.ca` / `.cr` for green / amber / red change cells;
 - `.xf` for the xfail count badge in the status banner;
+- `.neg` for a negative coverage change badge in the status banner;
 - `.bar` containing a `<span>` with inline `width:P%` and `background` set to
   #3fb950 (≥ 90%), #d29922 (≥ 50% and < 90%) or #f85149 (< 50%) for coverage bars;
 - `<h2>` for section titles, plain `<table>`, `<pre>` for code/tracebacks (escape
   `<`, `>`, `&`), `<footer>` for the footer.
 
 1. **Status banner**, filled with the `status` colour:
-   `Coverage: X failed, Y passed, Z skipped, W xfailed — coverage C%`, where the
+   `Coverage: C% (±D%) — Y passed, X failed, Z skipped, W xfailed`, in exactly that
+   order, e.g. `Coverage: 91.0% (+1.3%) — 1378 passed, 0 failed, 0 skipped, 7 xfailed`.
+   C is `current.coverage_pct` and D is `delta.coverage_pct`, both with exactly 1 digit
+   after the decimal point; D always carries its sign (`+0.0%` when unchanged). With no
+   previous run write `(first recorded run)` instead of `(±D%)`. The `±D%` value is
+   wrapped in `<span class="neg">` when `coverage_drop` is true (red badge), plain text
+   otherwise (including drops under 0.10 pts). Add `, E errors` after `X failed` only when E > 0. The
    `W xfailed` part is wrapped in `<span class="xf">` when W > 0 (amber badge), plain
    text when 0. Then a second line with the
    run date/time and `· TF tests included` or `· TF tests excluded`.
@@ -232,10 +243,10 @@ copy styles from the previous report. Use only its classes:
    xfailed, statements, untested lines, coverage %. Column headers exactly
    `Previous (dd-mmm HH:MM)`, `Current (dd-mmm HH:MM)`, `Change`, filled with each
    run's timestamp, e.g. `Previous (05-Dec 08:57)`; no commit id. Colour the change
-   cells: coverage % green if ≥ 0 else amber; failed/errors red if current > 0;
+   cells: coverage % amber if `coverage_drop`, else green; failed/errors red if current > 0;
    others neutral.
 4. **Top 10 files by untested lines** (table, in the script's order, i.e. most
-   untested lines first). Column headers exactly `File`, `Statements`, `Untested Lines`, `Coverage %`, in that order.
+   untested lines first). Column headers exactly `File`, `Total Lines`, `Untested`, `Coverage %`, in that order.
    Render coverage % with a thin inline bar. Colour both the percentage text and the
    bar by coverage: green (`.cg`, #3fb950) at 90% or above, amber (`.ca`, #d29922)
    from 50% up to but excluding 90%, red (`.cr`, #f85149) below 50%.
