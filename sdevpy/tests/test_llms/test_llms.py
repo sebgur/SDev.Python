@@ -1,4 +1,7 @@
 import pytest
+import logging
+from types import SimpleNamespace
+import torch
 from unittest.mock import MagicMock, patch
 from sdevpy.llms.local_model import LocalModel
 from sdevpy.llms import huggingface
@@ -370,3 +373,127 @@ class TestRunInstruction:
             with pytest.raises(RuntimeError):
                 llmfactory.run_instruction("tiny-gpt2", "sys", "usr")
         mock_model.unload.assert_called_once()
+
+
+#### transformers_model: decoding, generation arguments, pretty_print #############################
+
+def _tensor_transformers(prompt_ids, generated_ids, decoded="answer"):
+    """ Mock tokenizer/model around real tensors: generate returns prompt + new tokens, as HF does """
+    m = TransformersModel({"repo_id": "x/y"})
+    tok = MagicMock()
+    tok.chat_template = "tmpl"
+    tok.apply_chat_template.return_value = "formatted prompt"
+    tok.return_value.to.return_value = {"input_ids": torch.tensor([prompt_ids]),
+                                        "attention_mask": torch.ones(1, len(prompt_ids), dtype=torch.long)}
+    tok.decode.return_value = decoded
+    tok.eos_token_id = 99
+    m.tokenizer = tok
+    m.model = MagicMock()
+    m.model.device = "cpu"
+    m.model.generate.return_value = torch.tensor([prompt_ids + generated_ids])
+    return m
+
+
+@pytest.mark.parametrize("call", [lambda m: m.respond_prompt("hello"),
+                                  lambda m: m.chat([{"role": "user", "content": "hello"}])])
+def test_transformers_decodes_only_the_new_tokens(call):
+    m = _tensor_transformers([5, 6, 7], [11, 12])
+    call(m)
+    (decoded_ids,), kwargs = m.tokenizer.decode.call_args
+    assert decoded_ids.tolist() == [11, 12] and kwargs == {"skip_special_tokens": True}
+
+
+@pytest.mark.parametrize("call", [lambda m: m.respond_prompt("hello"),
+                                  lambda m: m.chat([{"role": "user", "content": "hello"}])])
+def test_transformers_generate_arguments(call):
+    """ Inputs moved to the model device and passed through, defaults, eos as pad token, no gradients """
+    m = _tensor_transformers([5, 6], [11])
+    grad_enabled = []
+
+    def fake_generate(**kwargs):
+        grad_enabled.append(torch.is_grad_enabled())
+        return torch.tensor([[5, 6, 11]])
+
+    m.model.generate.side_effect = fake_generate
+    call(m)
+    m.tokenizer.return_value.to.assert_called_once_with("cpu")
+    kwargs = m.model.generate.call_args.kwargs
+    assert kwargs["input_ids"].tolist() == [[5, 6]] and "attention_mask" in kwargs
+    assert {k: kwargs[k] for k in ("max_new_tokens", "temperature", "num_beams", "do_sample", "top_p",
+                                   "pad_token_id")} == {"max_new_tokens": 4096, "temperature": 0.2, "num_beams": 1,
+                                                        "do_sample": True, "top_p": 0.9, "pad_token_id": 99}
+    assert grad_enabled == [False]
+
+
+def test_transformers_chat_kwargs_and_template():
+    m = _tensor_transformers([5], [11])
+    messages = [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]
+    m.chat(messages, max_tokens=64, temperature=0.0, num_beams=3, do_sample=False, top_p=1.0)
+    m.tokenizer.apply_chat_template.assert_called_once_with(messages, tokenize=False, add_generation_prompt=True)
+    m.tokenizer.assert_called_once_with("formatted prompt", return_tensors="pt")
+    kwargs = m.model.generate.call_args.kwargs
+    assert (kwargs["max_new_tokens"], kwargs["temperature"], kwargs["num_beams"], kwargs["do_sample"],
+            kwargs["top_p"]) == (64, 0.0, 3, False, 1.0)
+
+
+def test_transformers_chat_cleans_response():
+    """ Thinking block and code fence stripped from the decoded text """
+    m = _tensor_transformers([5], [11], decoded="<think>reasoning</think>\n```python\nx = 1\n```")
+    assert m.chat([{"role": "user", "content": "hi"}]) == "x = 1"
+
+
+def test_transformers_load_silences_and_restores_logger():
+    logger = logging.getLogger("transformers.modeling_utils")
+    logger.setLevel(logging.INFO)
+    seen = []
+    with patch("sdevpy.llms.transformers_model.AutoConfig"), \
+         patch("sdevpy.llms.transformers_model.AutoTokenizer"), \
+         patch("sdevpy.llms.transformers_model.AutoModelForCausalLM") as model_cls:
+        model_cls.from_pretrained.side_effect = lambda *a, **k: seen.append(logger.level) or MagicMock()
+        TransformersModel({"repo_id": "x/y"}).load()
+        assert seen == [logging.ERROR] and logger.level == logging.INFO
+        model_cls.from_pretrained.side_effect = OSError("no such repo")
+        with pytest.raises(OSError, match="no such repo"):
+            TransformersModel({"repo_id": "x/y"}).load()
+    assert logger.level == logging.INFO  # restored on failure too
+    logger.setLevel(logging.NOTSET)
+
+
+def test_transformers_load_passes_config():
+    with patch("sdevpy.llms.transformers_model.AutoConfig") as cfg_cls, \
+         patch("sdevpy.llms.transformers_model.AutoTokenizer") as tok_cls, \
+         patch("sdevpy.llms.transformers_model.AutoModelForCausalLM") as model_cls:
+        m = TransformersModel({"repo_id": "org/model"})
+        m.load()
+        model_cls.from_pretrained.assert_called_once_with("org/model", config=cfg_cls.from_pretrained.return_value)
+        assert m.model is model_cls.from_pretrained.return_value and m.tokenizer is tok_cls.from_pretrained.return_value
+        assert m.underlying_model() is m.model
+
+
+def test_transformers_pretty_print(capsys):
+    """ Small real module: 10x5 linear (55 params, bias frozen) plus a 3-element buffer, float32 """
+    net = torch.nn.Linear(10, 5)
+    net.bias.requires_grad_(False)
+    net.register_buffer("extra", torch.zeros(3))
+    net.config = SimpleNamespace(name_or_path="org/tiny", model_type="tiny", architectures=["TinyForCausalLM"])
+    net.device = torch.device("cpu")
+    m = TransformersModel({"repo_id": "org/tiny"})
+    m.model = net
+    m.pretty_print()
+    out = capsys.readouterr().out
+    assert "Model name: org/tiny" in out and "Model type: tiny" in out
+    assert "Architecture: ['TinyForCausalLM']" in out and "Running on: cpu" in out
+    assert f"Number of parameters: {55 / 1e9:.3f}B" in out
+    assert f"Number of trainable parameters: {50 / 1e9:.3f}B" in out
+    assert f"Size(GB): {(55 + 3) * 4 / 1024 ** 3:.3f}" in out
+
+
+@pytest.mark.xfail(strict=True, raises=AttributeError, reason="unload() does 'del self.model' / 'del self.tokenizer' "
+                   "instead of resetting them to None: afterwards underlying_model() and a second unload() raise "
+                   "AttributeError")
+def test_transformers_unload_resets_to_unloaded_state():
+    m = TransformersModel({"repo_id": "x/y"})
+    m.model, m.tokenizer = MagicMock(), MagicMock()
+    m.unload()
+    assert m.underlying_model() is None and m.tokenizer is None
+    m.unload()  # idempotent

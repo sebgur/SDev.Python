@@ -600,5 +600,21 @@
   "missing": 302,
   "coverage_pct": 97.0,
   "runtime_s": 14.5
+ },
+ {
+  "timestamp": "2026-12-05T18:54:50",
+  "commit": "2eed7a6+dirty",
+  "machine": "Sebastiens-Mac-mini",
+  "tf_tests": false,
+  "tests": 2220,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 44,
+  "passed": 2176,
+  "statements": 10052,
+  "missing": 293,
+  "coverage_pct": 97.09,
+  "runtime_s": 14.7
  }
 ]
