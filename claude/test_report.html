@@ -1,10 +1,5 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="color-scheme" content="dark">
-<title>sdevpy test report</title>
-<style>
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="color-scheme" content="dark">
+<title>sdevpy test report</title><style>
 body{background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;max-width:1000px;margin:16px auto;padding:0 1em;font-size:16px}
 a{color:#58a6ff}
 .box{padding:8px 14px;margin:0;border-radius:0;color:#0d1117}
@@ -25,79 +20,62 @@ pre{background:#161b22;border:1px solid #30363d;padding:6px 10px;white-space:pre
 .xf{background:#0d1117;color:#d29922;padding:0 6px;font-weight:600}
 .neg{background:#0d1117;color:#f85149;padding:0 6px;font-weight:600}
 footer{margin-top:12px;color:#8b949e;font-size:0.85em}
-</style>
-</head>
-<body>
-<div class="box green">
-<h1>Coverage: 96.5% (+0.5%) — 1999 passed, 0 failed, 0 skipped, <span class="xf">40 xfailed</span></h1>
-<p>2026-12-05 18:39 · TF tests excluded</p>
-</div>
-<div class="box green">
-<h1>Runtime: 14.2 s</h1>
-<p>Previous: 17.9 s · Change: -20.8% · Expected for current test count: 19.2 s</p>
-</div>
 
-<h2>Comparison with previous run</h2>
-<table>
-<tr><th>Metric</th><th>Previous (05-Dec 18:29)</th><th>Current (05-Dec 18:39)</th><th>Change</th></tr>
-<tr><td>tests</td><td>1905</td><td>2039</td><td>+134</td></tr>
-<tr><td>passed</td><td>1872</td><td>1999</td><td>+127</td></tr>
-<tr><td>failed</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>errors</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>skipped</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>xfailed</td><td>33</td><td>40</td><td>+7</td></tr>
-<tr><td>statements</td><td>10052</td><td>10052</td><td>0</td></tr>
-<tr><td>untested lines</td><td>410</td><td>357</td><td>-53</td></tr>
-<tr><td>coverage %</td><td>95.92</td><td>96.45</td><td class="cg">+0.53</td></tr>
-</table>
-
-<h2>Top 10 files by untested lines</h2>
-<table>
-<tr><th>File</th><th>Total Lines</th><th>Untested</th><th>Coverage %</th></tr>
+</style></head><body>
+<div class="box green"><h1>Coverage: 97.0% (+0.6%) — 2107 passed, 0 failed, 0 skipped, <span class="xf">41 xfailed</span></h1><p>2026-12-05 18:46 · TF tests excluded</p></div>
+<div class="box green"><h1>Runtime: 14.5 s</h1><p>Previous: 14.2 s · Change: +2.4% · Expected for 2148 tests: 15.0 s</p></div>
+<h2>Comparison with previous run</h2><table><tr><th>Metric</th><th>Previous (05-Dec 18:39)</th><th>Current (05-Dec 18:46)</th><th>Change</th></tr>
+<tr><td>Tests</td><td>2039</td><td>2148</td><td>+109</td></tr>
+<tr><td>Passed</td><td>1999</td><td>2107</td><td>+108</td></tr>
+<tr><td>Failed</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Errors</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Skipped</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Xfailed</td><td>40</td><td>41</td><td>+1</td></tr>
+<tr><td>Statements</td><td>10052</td><td>10052</td><td>0</td></tr>
+<tr><td>Untested lines</td><td>357</td><td>302</td><td>-55</td></tr>
+<tr><td>Coverage %</td><td>96.45</td><td>97.00</td><td class="cg">+0.55</td></tr>
+</table><h2>Top 10 files by untested lines</h2><table><tr><th>File</th><th>Total Lines</th><th>Untested</th><th>Coverage %</th></tr>
 <tr><td>sdevpy/timeseries/swaptimeseries.py</td><td>24</td><td>24</td><td class="cr">0.0</td></tr>
-<tr><td>sdevpy/analytics/schadner.py</td><td>134</td><td>13</td><td class="cg">90.3</td></tr>
-<tr><td>sdevpy/calibration/repository.py</td><td>28</td><td>13</td><td class="ca">53.6</td></tr>
 <tr><td>sdevpy/llms/transformers_model.py</td><td>65</td><td>13</td><td class="cg">80.0</td></tr>
-<tr><td>sdevpy/maths/rand/pathconstruction.py</td><td>74</td><td>12</td><td class="cg">83.8</td></tr>
 <tr><td>sdevpy/calibration/rates/yieldcurve.py</td><td>163</td><td>11</td><td class="cg">93.3</td></tr>
-<tr><td>sdevpy/utilities/clipboard.py</td><td>16</td><td>11</td><td class="cr">31.2</td></tr>
 <tr><td>sdevpy/volatility/fx/fxvolinterpolation.py</td><td>224</td><td>11</td><td class="cg">95.1</td></tr>
 <tr><td>sdevpy/calibration/eq/eqvolsurface.py</td><td>40</td><td>10</td><td class="ca">75.0</td></tr>
 <tr><td>sdevpy/volatility/fx/fxdeltastrike.py</td><td>155</td><td>10</td><td class="cg">93.5</td></tr>
-</table>
-
-<h2>Expected failures (xfail)</h2>
-<table>
-<tr><th>Test</th><th>Reason</th></tr>
-<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_nodes_are_the_dividend_yields</td><td>'yield' mode stores log(S * DF / F) / t = q - 2r instead of the dividend yield q, and rebuilds with S * DF instead of S / DF: pillars round-trip, but interpolation/extrapolation act on q - 2r(t)</td></tr>
-<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_extrapolation_with_sloped_rates</td><td>'yield' mode stores log(S * DF / F) / t = q - 2r instead of the dividend yield q, and rebuilds with S * DF instead of S / DF: pillars round-trip, but interpolation/extrapolation act on q - 2r(t)</td></tr>
-<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_single_pillar_is_a_flat_dividend_yield</td><td>In 'yield' mode the interpolation has one node per pillar (no t=0 node, unlike 'forward' mode), and every interpolator needs at least two nodes: a single-pillar curve cannot be calibrated</td></tr>
-<tr><td class="ca">sdevpy.tests.test_llms.test_gpt::test_save_and_load_model_str_path</td><td>Annotated path: str|Path, but save/load use path / '...' and path.mkdir(), so a str path fails</td></tr>
+<tr><td>sdevpy/volatility/fx/fxstrangle.py</td><td>66</td><td>10</td><td class="cg">84.8</td></tr>
+<tr><td>sdevpy/machinelearning/learningmodel.py</td><td>67</td><td>9</td><td class="cg">86.6</td></tr>
+<tr><td>sdevpy/market/eq/eqforwarddata.py</td><td>38</td><td>9</td><td class="ca">76.3</td></tr>
+<tr><td>sdevpy/maths/optimization.py</td><td>102</td><td>9</td><td class="cg">91.2</td></tr>
+</table><h2>Expected failures (xfail)</h2><table><tr><th>Test</th><th>Reason</th></tr>
+<tr><td class="ca">sdevpy.tests.test_analytics.test_schadner::test_schadner_accepts_list_strikes</td><td>Bug #23: implied_vol_schadner compares strike &gt;= fwd before converting inputs to arrays</td></tr>
+<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_nodes_are_the_dividend_yields</td><td>&#x27;yield&#x27; mode stores log(S * DF / F) / t = q - 2r instead of the dividend yield q, and rebuilds with S * DF instead of S / DF: pillars round-trip, but interpolation/extrapolation act on q - 2r(t)</td></tr>
+<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_extrapolation_with_sloped_rates</td><td>&#x27;yield&#x27; mode stores log(S * DF / F) / t = q - 2r instead of the dividend yield q, and rebuilds with S * DF instead of S / DF: pillars round-trip, but interpolation/extrapolation act on q - 2r(t)</td></tr>
+<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_single_pillar_is_a_flat_dividend_yield</td><td>In &#x27;yield&#x27; mode the interpolation has one node per pillar (no t=0 node, unlike &#x27;forward&#x27; mode), and every interpolator needs at least two nodes: a single-pillar curve cannot be calibrated</td></tr>
+<tr><td class="ca">sdevpy.tests.test_llms.test_gpt::test_save_and_load_model_str_path</td><td>Annotated path: str|Path, but save/load use path / &#x27;...&#x27; and path.mkdir(), so a str path fails</td></tr>
 <tr><td class="ca">sdevpy.tests.test_llms.test_gpt::test_next_token_top_k_batch</td><td>top_k threshold min_val has shape (batch,) and is compared to logits (batch, vocab) without [:, None], so batches &gt; 1 fail to broadcast</td></tr>
-<tr><td class="ca">sdevpy.tests.test_machinelearning.test_mlpytorch::test_step_decay_fractional_steps_per_epoch</td><td>steps_per_epoch = n_samples / batch_size is fractional (3.125 instead of the 4 batches DataLoader produces), so StepLR's last_epoch % step_size only hits 0 at step 25</td></tr>
+<tr><td class="ca">sdevpy.tests.test_machinelearning.test_mlpytorch::test_step_decay_fractional_steps_per_epoch</td><td>steps_per_epoch = n_samples / batch_size is fractional (3.125 instead of the 4 batches DataLoader produces), so StepLR&#x27;s last_epoch % step_size only hits 0 at step 25</td></tr>
 <tr><td class="ca">sdevpy.tests.test_machinelearning.test_mlpytorch::test_sample_testing_retrain</td><td>sample_test() overwrites self.x_test/y_test with their scaled tensors at epoch 0, so a second train() call scales the test set a second time</td></tr>
-<tr><td class="ca">sdevpy.tests.test_market.test_eqvoldata::test_load_without_strike_input_type</td><td>eqvoldata_from_file passes strike_input_type=None when the key is missing, so the constructor's default is bypassed and None.lower() raises</td></tr>
+<tr><td class="ca">sdevpy.tests.test_market.test_eqvoldata::test_load_without_strike_input_type</td><td>eqvoldata_from_file passes strike_input_type=None when the key is missing, so the constructor&#x27;s default is bypassed and None.lower() raises</td></tr>
 <tr><td class="ca">sdevpy.tests.test_market.test_fixings::test_add_fixing_with_check</td><td>add_fixing passes check to data_file, and calls check_fixings without the folder</td></tr>
 <tr><td class="ca">sdevpy.tests.test_maths.test_interpolation::test_linear_unsorted_nodes_raise</td><td>LinearInterpolator only rejects duplicate x values: an unsorted x_grid goes to np.interp, which silently returns wrong values</td></tr>
 <tr><td class="ca">sdevpy.tests.test_maths.test_interpolation::test_cubicspline_constructed_with_data</td><td>CubicSplineInterpolator.__init__ sets self.interp = None after super().__init__, which already built the spline when x_grid/y_grid are given</td></tr>
 <tr><td class="ca">sdevpy.tests.test_maths.test_interpolation::test_step_2d_input</td><td>StepInterpolator.value loops over the index array (`for i in indices`), so a 2-D input indexes y_grid with rows and fails</td></tr>
 <tr><td class="ca">sdevpy.tests.test_mc.test_mcpayoffs::test_worstof_barrier_weekend_expiry</td><td>Expiry on a non-business day: schedule end is rolled forward (BDC.F) past expiry, so expiry_idx = monitor_idxs[-1] points after expiry</td></tr>
 <tr><td class="ca">sdevpy.tests.test_pde.test_pde::test_price_vanilla_surface_unsorted_expiries</td><td>price_vanilla_surface does not check that expiries are increasing: calculate_densities then rolls the density backwards in time and returns wrong prices without raising</td></tr>
-<tr><td class="ca">sdevpy.tests.test_timeseries.test_timeseries::test_is_inverted_quote_bbg_usd_first_ticker_raises</td><td>is_inverted_quote_bbg takes key.split('USD')[0], which is '' for a USD-first ticker (USDJPY): '' is reported as inverted instead of raising</td></tr>
+<tr><td class="ca">sdevpy.tests.test_timeseries.test_timeseries::test_is_inverted_quote_bbg_usd_first_ticker_raises</td><td>is_inverted_quote_bbg takes key.split(&#x27;USD&#x27;)[0], which is &#x27;&#x27; for a USD-first ticker (USDJPY): &#x27;&#x27; is reported as inverted instead of raising</td></tr>
 <tr><td class="ca">sdevpy.tests.test_timeseries.test_timeseries::test_create_position_integer_weights</td><td>create_position builds weights_market_convention = np.array(weights): integer weights give an int array, so -last * weight is truncated (JPYUSD -0.0134 -&gt; 0) and the USD amount is wrong</td></tr>
 <tr><td class="ca">sdevpy.tests.test_utilities.test_calendars::test_long_stub_without_stub_is_regular[long_front]</td><td>_regular_roll_dates pops a date for long_front/long_back even when there is no stub: a regular Jan-Apr-Jul schedule loses its middle date</td></tr>
 <tr><td class="ca">sdevpy.tests.test_utilities.test_calendars::test_long_stub_without_stub_is_regular[long_back]</td><td>_regular_roll_dates pops a date for long_front/long_back even when there is no stub: a regular Jan-Apr-Jul schedule loses its middle date</td></tr>
-<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_high_call_delta_reproduces_the_delta[0.48-1Y]</td><td>strike_from_delta is only imported under `if __name__ == '__main__'` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
-<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_high_call_delta_reproduces_the_delta[0.48-2Y]</td><td>strike_from_delta is only imported under `if __name__ == '__main__'` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
-<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_high_call_delta_reproduces_the_delta[0.5-1Y]</td><td>strike_from_delta is only imported under `if __name__ == '__main__'` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
-<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_high_call_delta_reproduces_the_delta[0.5-2Y]</td><td>strike_from_delta is only imported under `if __name__ == '__main__'` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
-<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_high_call_delta_reproduces_the_delta[0.6-1Y]</td><td>strike_from_delta is only imported under `if __name__ == '__main__'` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
-<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_high_call_delta_reproduces_the_delta[0.6-2Y]</td><td>strike_from_delta is only imported under `if __name__ == '__main__'` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
-<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_double_root_preference</td><td>strike_from_delta is only imported under `if __name__ == '__main__'` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
-<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_vector_mixes_bracketed_and_fixed_point_points</td><td>strike_from_delta is only imported under `if __name__ == '__main__'` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
-<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_vol_at_high_call_delta_is_the_vol_at_its_strike</td><td>strike_from_delta is only imported under `if __name__ == '__main__'` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
-<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_delta_above_the_cap_raises</td><td>strike_from_delta is only imported under `if __name__ == '__main__'` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
-<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_fixed_point_non_convergence_raises</td><td>strike_from_delta is only imported under `if __name__ == '__main__'` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
+<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_high_call_delta_reproduces_the_delta[0.48-1Y]</td><td>strike_from_delta is only imported under `if __name__ == &#x27;__main__&#x27;` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
+<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_high_call_delta_reproduces_the_delta[0.48-2Y]</td><td>strike_from_delta is only imported under `if __name__ == &#x27;__main__&#x27;` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
+<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_high_call_delta_reproduces_the_delta[0.5-1Y]</td><td>strike_from_delta is only imported under `if __name__ == &#x27;__main__&#x27;` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
+<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_high_call_delta_reproduces_the_delta[0.5-2Y]</td><td>strike_from_delta is only imported under `if __name__ == &#x27;__main__&#x27;` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
+<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_high_call_delta_reproduces_the_delta[0.6-1Y]</td><td>strike_from_delta is only imported under `if __name__ == &#x27;__main__&#x27;` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
+<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_high_call_delta_reproduces_the_delta[0.6-2Y]</td><td>strike_from_delta is only imported under `if __name__ == &#x27;__main__&#x27;` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
+<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_double_root_preference</td><td>strike_from_delta is only imported under `if __name__ == &#x27;__main__&#x27;` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
+<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_vector_mixes_bracketed_and_fixed_point_points</td><td>strike_from_delta is only imported under `if __name__ == &#x27;__main__&#x27;` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
+<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_vol_at_high_call_delta_is_the_vol_at_its_strike</td><td>strike_from_delta is only imported under `if __name__ == &#x27;__main__&#x27;` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
+<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_delta_above_the_cap_raises</td><td>strike_from_delta is only imported under `if __name__ == &#x27;__main__&#x27;` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
+<tr><td class="ca">sdevpy.tests.test_volatility.test_fxvolinterpolation.TestDeltaQuotesAboveTheForwardDelta::test_fixed_point_non_convergence_raises</td><td>strike_from_delta is only imported under `if __name__ == &#x27;__main__&#x27;` in fxvolinterpolation.py, so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta</td></tr>
 <tr><td class="ca">sdevpy.tests.test_volatility.test_impliedvol_models.test_cubicvol::test_zero_kurt_right_wing_reaches_vr</td><td>kurt=0 passes is_valid_right (the threshold check is skipped), but calculate_epsilon then returns epsr=0, so the right wing never flattens at vr and falls linearly to the 0 floor</td></tr>
 <tr><td class="ca">sdevpy.tests.test_volatility.test_impliedvol_models.test_tssvi::test_zero_chi_skips_the_extremum_check[TsSvi1-changes0]</td><td>check_global_params calls isequal(chi, tol), i.e. tests chi == 1e-6 instead of chi ~ 0 (signature isequal(a, b, tol)): chi = 0 still goes through the tau &lt; tol rejection</td></tr>
 <tr><td class="ca">sdevpy.tests.test_volatility.test_impliedvol_models.test_tssvi::test_zero_chi_skips_the_extremum_check[TsSvi2-changes1]</td><td>check_global_params calls isequal(chi, tol), i.e. tests chi == 1e-6 instead of chi ~ 0 (signature isequal(a, b, tol)): chi = 0 still goes through the tau &lt; tol rejection</td></tr>
@@ -109,11 +87,4 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[2]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[3]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[5]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
-</table>
-
-<footer>
-<p>Commit: be0dd99+dirty · Machine: Sebastiens-Mac-mini</p>
-<pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre>
-</footer>
-</body>
-</html>
+</table><footer>Commit aef8c64+dirty · Machine Sebastiens-Mac-mini<pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre></footer></body></html>
