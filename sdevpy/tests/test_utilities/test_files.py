@@ -1,6 +1,5 @@
 import os
 import csv
-import pandas as pd
 from io import BytesIO
 import zipfile
 from unittest.mock import patch, MagicMock
