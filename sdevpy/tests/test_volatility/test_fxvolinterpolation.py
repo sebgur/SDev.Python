@@ -518,8 +518,6 @@ class TestDeltaConventions:
 class TestDeltaQuotesAboveTheForwardDelta:
     """ USDJPY is premium-adjusted: call deltas above the at-the-forward delta (~0.47 at 1Y) are not
         bracketed by the bisection and go through the fixed-point solve on strike_from_delta """
-    _REASON = ("strike_from_delta is only imported under `if __name__ == '__main__'` in fxvolinterpolation.py, "
-               "so _delta_strike_fixed_point raises NameError for premium-adjusted calls above the ATF delta")
 
     @staticmethod
     def _setup(tenor='1Y'):
@@ -532,7 +530,6 @@ class TestDeltaQuotesAboveTheForwardDelta:
         expiry, s, f, _, _ = self._setup()
         assert float(np.ravel(s.strike_at_delta(expiry, 0.45, 'C'))[0]) > 0.0
 
-    @pytest.mark.xfail(strict=True, raises=NameError, reason=_REASON)
     @pytest.mark.parametrize('tenor', ['1Y', '2Y'])
     @pytest.mark.parametrize('d', [0.48, 0.50, 0.60])
     def test_high_call_delta_reproduces_the_delta(self, tenor, d):
@@ -542,7 +539,6 @@ class TestDeltaQuotesAboveTheForwardDelta:
         got = bs_delta(f, k, s.vol_at_strike(expiry, k), t, 1.0, disc, True)
         assert float(got) == pytest.approx(d, abs=1e-10)
 
-    @pytest.mark.xfail(strict=True, raises=NameError, reason=_REASON)
     def test_double_root_preference(self):
         expiry, s, f, t, disc = self._setup()
         large = float(np.ravel(s.strike_at_delta(expiry, 0.48, 'C', double_root_preference='large'))[0])
@@ -552,26 +548,22 @@ class TestDeltaQuotesAboveTheForwardDelta:
             assert float(bs_delta(f, k, s.vol_at_strike(expiry, k), t, 1.0, disc, True)) == pytest.approx(0.48,
                                                                                                          abs=1e-10)
 
-    @pytest.mark.xfail(strict=True, raises=NameError, reason=_REASON)
     def test_vector_mixes_bracketed_and_fixed_point_points(self):
         expiry, s, _, _, _ = self._setup()
         k = s.strike_at_delta(np.asarray([expiry, expiry], dtype=object), [0.25, 0.48], 'C')
         assert k[0] == pytest.approx(float(np.ravel(s.strike_at_delta(expiry, 0.25, 'C'))[0]), rel=1e-12)
         assert k[1] < k[0]
 
-    @pytest.mark.xfail(strict=True, raises=NameError, reason=_REASON)
     def test_vol_at_high_call_delta_is_the_vol_at_its_strike(self):
         expiry, s, _, _, _ = self._setup()
         k = s.strike_at_delta(expiry, 0.55, 'C')
         assert s.vol_at_delta(expiry, 0.55, 'C') == pytest.approx(s.vol_at_strike(expiry, k))
 
-    @pytest.mark.xfail(strict=True, raises=NameError, reason=_REASON)
     def test_delta_above_the_cap_raises(self):
         expiry, s, _, _, _ = self._setup()
         with pytest.raises(ValueError, match="No strike matches delta 0.9000C.*capped at"):
             s.strike_at_delta(expiry, 0.90, 'C')
 
-    @pytest.mark.xfail(strict=True, raises=NameError, reason=_REASON)
     def test_fixed_point_non_convergence_raises(self):
         expiry, s, _, _, _ = self._setup()
         e = np.atleast_1d(np.asarray(expiry))

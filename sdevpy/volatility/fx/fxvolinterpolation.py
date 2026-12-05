@@ -9,7 +9,7 @@ from sdevpy.calibration.repository import CalibrationDataRepository
 from sdevpy.conventions.fxconventions import (fx_market_yearfraction, conventional_pair_name, parse_fx_pair,
                                               is_premium_adjusted)
 from sdevpy.conventions.fxdates import fx_spot_date, fx_pillar_date
-from sdevpy.volatility.fx.fxdeltastrike import bs_delta
+from sdevpy.volatility.fx.fxdeltastrike import bs_delta, strike_from_delta
 log = logging.getLogger(__name__)
 
 
