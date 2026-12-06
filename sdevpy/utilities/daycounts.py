@@ -4,6 +4,12 @@ import numpy as np
 import numpy.typing as npt
 
 
+# Act/365 vs Act/365 Fixed
+#   * in modern times (post 2006), Act/365 and Act/365 Fixed are the same. Always divide by 365, even on leap years,
+#     so on leap years the yearfrac is 366 / 365
+#   * in the past (until 2006), Act/365 was a synonym of Act/Act (ISDA)
+
+
 class DayCount(Enum):
     ACT360 = "ACT/360"
     ACT365F = "ACT/365F"
@@ -18,10 +24,10 @@ class DayCount(Enum):
 
 DAYCOUNT_ALIASES = {
     "ACT/360": DayCount.ACT360,
-    "ACT/365": DayCount.ACT365F,
+    "ACT/365": DayCount.ACT365F, "ACT/365F": DayCount.ACT365F,  # Modern usage, for pre-2006 Act/365 use Act/Act (ISDA)
     "30/360": DayCount.D30_360, "30/360EOM": DayCount.D30_360_EOM,
     "30E/360": DayCount.D30E_360,
-    "ACT/ACT": DayCount.ACTACT_ISDA,
+    "ACT/ACT": DayCount.ACTACT_ISDA, "ACT/ACTISDA": DayCount.ACTACT_ISDA,
     "ACT/ACTICMA": DayCount.ACTACT_ICMA
 }
 
