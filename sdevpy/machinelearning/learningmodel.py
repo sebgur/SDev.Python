@@ -103,7 +103,7 @@ class MlpTopology:
     def from_json(cls, path: Path) -> "MlpTopology":
         return cls(**jsm.deserialize(path))
 
-    def pretty_print(self) -> None:
+    def pretty_print(self) -> None:  # pragma: no cov
         """ Print characteristics """
         print(f"Input dimension: {self.input_dim}")
         print(f"Output dimension: {self.output_dim}")

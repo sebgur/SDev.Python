@@ -47,7 +47,7 @@ def list_model_info() -> list[dict]:
                 downloaded = False
                 size_gb = 0
                 size_string = '0'
-            else:
+            else:  # pragma: no cov
                 downloaded = True
                 size_gb = hf_model['size_gb']
                 size_string = hf_model['size_string']

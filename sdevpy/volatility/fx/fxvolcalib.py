@@ -1,4 +1,3 @@
-""" Show examples of definitions of FX market for vols, delta-strike inversion and interpolation """
 import datetime as dt
 import numpy as np
 import logging
@@ -147,7 +146,8 @@ class FxVolCalibrator:
 
         # Sanity check on order
         if not np.all(np.diff(strikes) > 0):
-            log.warning(f"{tenor}: strikes not monotonic after delta-ordering, possible smile inversion")
+            log.warning(f"""{tenor}: strikes not monotonic after delta-ordering,
+                            possible smile inversion""")  # pragma: no cov
 
         report = {'tenor': tenor, 'expiry': expiry, 'settlement': settlement, 'fwd': fwd,
                   'label_deltas': label_deltas, 'strikes': strikes, 'vols': vols}

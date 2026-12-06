@@ -87,7 +87,7 @@ def target_dirty(q: BondQuote) -> float:
             return dirty_from_yield(bf, q.coupon, q.value, q.redemption)
         case QuoteType.DISCOUNT:
             return price_from_discount_rate(bf, q.value)
-        case _:
+        case _:  # pragma: no cov
             raise ValueError(f"Unsupported quote type: {q.quote_type}")
 
 

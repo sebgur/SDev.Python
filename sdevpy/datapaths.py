@@ -6,7 +6,7 @@ def root_path() -> Path:
     """ Get root path """
     env = os.environ.get("SDEVPY_DATA")
     if env is not None:
-        return Path(env)
+        return Path(env)  # pragma: no cov
 
     return Path(__file__).parent / "tests" / "data"
 

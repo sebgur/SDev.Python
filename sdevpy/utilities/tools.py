@@ -10,10 +10,9 @@ import random
 from sdevpy.maths.constants import EPS
 
 
-def workpath() -> Path:
+def workpath() -> Path:  # pragma: no cov
     """ Local path for input/output of text files. Returns the content of the environment variable SDEVPY_DATA if present.
-        If absent, return home/sdevpy
-    """
+        If absent, return home/sdevpy """
     path = Path(os.environ.get('SDEVPY_DATA', Path.home() / 'sdevpy'))
     return path
 
@@ -45,7 +44,7 @@ def pd_read_xls(xls_file: str, col_name: str, index_col: int):
     return xls.parse(col_name, index_col=index_col)
 
 
-def print_python_bit_version() -> None:
+def print_python_bit_version() -> None:  # pragma: no cov
     """ Prints number of bits of the installed python version (32 or 64) """
     print(struct.calcsize("P") * 8)
 

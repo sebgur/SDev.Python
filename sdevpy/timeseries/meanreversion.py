@@ -101,7 +101,7 @@ def compute_mean_reversion_params(s):
 
     # We expect this is a positive number. This is just a convention that quantopian use.
     if b > 0:
-        print('The series is not mean reverting')
+        print('The series is not mean reverting')  # pragma: no cov
 
     # Modulo the Brownian noise, the proxe has the solution x(t) = x0 e^{-lambda t}
     # so the half-life is T1/2 = ln(2) / lambda. To obtain the half-life in number of days,

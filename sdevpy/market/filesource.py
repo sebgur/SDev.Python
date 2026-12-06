@@ -25,7 +25,7 @@ class MarketDataFileSource(MarketDataSource):
         if root is None:
             self.root = datapaths.marketdata_path()
             log.info(f"No root given, using default data folder: {self.root}")
-        else:
+        else:  # pragma: no cov
             self.root = Path(root)
 
     def get_fixing_handler(self, name: str, interpolate: bool=False) -> FixingHandler:

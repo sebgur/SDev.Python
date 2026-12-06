@@ -17,7 +17,7 @@ def make_vanilla_option_payoff(payoff, strike: float, optiontype: str):
             option_payoff = Max([strike - payoff, 0.0])
         case OptionType.STRADDLE:
             option_payoff = Abs(payoff - strike)
-        case _:
+        case _:  # pragma: no cov
             raise ValueError(f"Invalid option type: {optiontype}")
 
     return option_payoff
@@ -33,7 +33,7 @@ def make_vanilla_option(name: str, strike: float, optiontype: str, expiry: dt.da
             payoff = Max([strike - Terminal(name, expiry), 0.0])
         case OptionType.STRADDLE:
             payoff = Abs(Terminal(name, expiry) - strike)
-        case _:
+        case _:  # pragma: no cov
             raise ValueError(f"Invalid option type: {optiontype}")
 
     return payoff

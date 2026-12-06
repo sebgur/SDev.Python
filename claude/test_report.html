@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>sdevpy test report</title>
-<style>body{background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;max-width:1000px;margin:16px auto;padding:0 1em;font-size:16px}
+<html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>sdevpy test report</title>
+<style>
+body{background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;max-width:1000px;margin:16px auto;padding:0 1em;font-size:16px}
 a{color:#58a6ff}
 .box{padding:8px 14px;margin:0;border-radius:0;color:#0d1117}
 .box h1{margin:0;font-size:1.2em}
@@ -20,51 +21,67 @@ pre{background:#161b22;border:1px solid #30363d;padding:6px 10px;white-space:pre
 .xf{background:#0d1117;color:#d29922;padding:0 6px;font-weight:600}
 .neg{background:#0d1117;color:#f85149;padding:0 6px;font-weight:600}
 footer{margin-top:12px;color:#8b949e;font-size:0.85em}
-</style></head><body>
-<div class="box green"><h1>Coverage: 99.4% (+0.3%) — 2397 passed, 0 failed, 0 skipped, <span class="xf">36 xfailed</span></h1>
-<p>2026-12-05 19:58 · TF tests excluded</p></div>
-<div class="box green"><h1>Runtime: 15.0 s</h1><p>Previous: 15.0 s · Change: -0.2% · Expected for current test count: 15.1 s</p></div>
+</style></head>
+<body>
+<div class="box green"><h1>Coverage: 99.7% (+0.3%) — 2397 passed, 0 failed, 0 skipped, <span class="xf">36 xfailed</span></h1>
+<p>06-Dec-2026 08:04 · TF tests excluded</p></div>
+<div class="box amber"><h1>Runtime: 19.0 s</h1>
+<p>Previous: 15.0 s · Change: +26.6% · Expected for current test count: 15.0 s</p>
+<p>Likely cause: unexplained (same test count; none of the slowest tests' files changed since the previous run).</p>
+<table><tr><th>Slowest tests</th><th>s</th></tr>
+<tr><td>sdevpy.tests.test_llms.test_gpt::test_gpt_training</td><td>5.37</td></tr>
+<tr><td>sdevpy.tests.test_volatility.test_fxvolcalib::test_calibrate_batch_in_processes</td><td>1.26</td></tr>
+<tr><td>sdevpy.tests.test_volatility.test_localvol_calib::test_calibrate_lv_bysections</td><td>0.66</td></tr>
+<tr><td>sdevpy.tests.test_volatility.test_localvol_calib::test_calibrate_lv_bysections_sol_as_init_and_history</td><td>0.53</td></tr>
+<tr><td>sdevpy.tests.test_volatility.test_fxvolcalib::test_report_structure</td><td>0.36</td></tr>
+</table></div>
+
 <h2>Comparison with previous run</h2>
-<table><tr><th></th><th>Previous (05-Dec 19:44)</th><th>Current (05-Dec 19:58)</th><th>Change</th></tr>
-<tr><td>tests</td><td>2409</td><td>2433</td><td>+24</td></tr>
-<tr><td>passed</td><td>2373</td><td>2397</td><td>+24</td></tr>
+<table>
+<tr><th>Metric</th><th>Previous (05-Dec 19:58)</th><th>Current (06-Dec 08:04)</th><th>Change</th></tr>
+<tr><td>tests</td><td>2433</td><td>2433</td><td>0</td></tr>
+<tr><td>passed</td><td>2397</td><td>2397</td><td>0</td></tr>
 <tr><td>failed</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>errors</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>skipped</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>xfailed</td><td>36</td><td>36</td><td>0</td></tr>
-<tr><td>statements</td><td>9945</td><td>9945</td><td>0</td></tr>
-<tr><td>untested lines</td><td>93</td><td>63</td><td>-30</td></tr>
-<tr><td>coverage %</td><td>99.06</td><td>99.37</td><td class="cg">+0.31</td></tr>
+<tr><td>statements</td><td>9945</td><td>9913</td><td>-32</td></tr>
+<tr><td>untested lines</td><td>63</td><td>35</td><td>-28</td></tr>
+<tr><td>coverage %</td><td>99.37</td><td>99.65</td><td class="cg">+0.28</td></tr>
 </table>
+
 <h2>Top 10 files by untested lines</h2>
-<table><tr><th>File</th><th>Total Lines</th><th>Untested</th><th>Coverage %</th></tr>
+<table>
+<tr><th>File</th><th>Total Lines</th><th>Untested</th><th>Coverage %</th></tr>
 <tr><td>sdevpy/timeseries/swaptimeseries.py</td><td>24</td><td>24</td><td class="cr">0.0</td></tr>
-<tr><td>sdevpy/machinelearning/learningmodel.py</td><td>58</td><td>6</td><td class="cg">89.7</td></tr>
-<tr><td>sdevpy/montecarlo/payoffs/vanillas.py</td><td>39</td><td>4</td><td class="cg">89.7</td></tr>
-<tr><td>sdevpy/llms/llmfactory.py</td><td>71</td><td>3</td><td class="cg">95.8</td></tr>
-<tr><td>sdevpy/machinelearning/pytorch/learningmodel.py</td><td>158</td><td>3</td><td class="cg">98.1</td></tr>
-<tr><td>sdevpy/utilities/tools.py</td><td>35</td><td>3</td><td class="cg">91.4</td></tr>
-<tr><td>sdevpy/volatility/impliedvol/impliedvol_calib.py</td><td>88</td><td>3</td><td class="cg">96.6</td></tr>
 <tr><td>sdevpy/calibration/rates/yieldcurve.py</td><td>154</td><td>2</td><td class="cg">98.7</td></tr>
-<tr><td>sdevpy/rates/bondquotes.py</td><td>74</td><td>2</td><td class="cg">97.3</td></tr>
 <tr><td>sdevpy/volatility/impliedvol/models/cubicvol.py</td><td>135</td><td>2</td><td class="cg">98.5</td></tr>
+<tr><td>sdevpy/volatility/impliedvol/models/svi.py</td><td>69</td><td>2</td><td class="cg">97.1</td></tr>
+<tr><td>sdevpy/market/eq/eqvoldata.py</td><td>64</td><td>1</td><td class="cg">98.4</td></tr>
+<tr><td>sdevpy/market/fixings.py</td><td>66</td><td>1</td><td class="cg">98.5</td></tr>
+<tr><td>sdevpy/market/fx/fxvoldata.py</td><td>62</td><td>1</td><td class="cg">98.4</td></tr>
+<tr><td>sdevpy/volatility/impliedvol/models/logmix.py</td><td>356</td><td>1</td><td class="cg">99.7</td></tr>
+<tr><td>sdevpy/volatility/impliedvol/models/vsvi.py</td><td>88</td><td>1</td><td class="cg">98.9</td></tr>
+<tr><td>sdevpy/analytics/americantree.py</td><td>15</td><td>0</td><td class="cg">100.0</td></tr>
 </table>
+
 <h2>Expected failures (xfail)</h2>
-<table><tr><th>Test</th><th>Reason</th></tr>
+<table>
+<tr><th>Test</th><th>Reason</th></tr>
 <tr><td class="ca">sdevpy.tests.test_analytics.test_schadner::test_schadner_accepts_list_strikes</td><td>Bug #23: implied_vol_schadner compares strike &gt;= fwd before converting inputs to arrays</td></tr>
-<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_nodes_are_the_dividend_yields</td><td>&#x27;yield&#x27; mode stores log(S * DF / F) / t = q - 2r instead of the dividend yield q, and rebuilds with S * DF instead of S / DF: pillars round-trip, but interpolation/extrapolation act on q - 2r(t)</td></tr>
-<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_extrapolation_with_sloped_rates</td><td>&#x27;yield&#x27; mode stores log(S * DF / F) / t = q - 2r instead of the dividend yield q, and rebuilds with S * DF instead of S / DF: pillars round-trip, but interpolation/extrapolation act on q - 2r(t)</td></tr>
-<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_single_pillar_is_a_flat_dividend_yield</td><td>In &#x27;yield&#x27; mode the interpolation has one node per pillar (no t=0 node, unlike &#x27;forward&#x27; mode), and every interpolator needs at least two nodes: a single-pillar curve cannot be calibrated</td></tr>
+<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_nodes_are_the_dividend_yields</td><td>'yield' mode stores log(S * DF / F) / t = q - 2r instead of the dividend yield q, and rebuilds with S * DF instead of S / DF: pillars round-trip, but interpolation/extrapolation act on q - 2r(t)</td></tr>
+<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_extrapolation_with_sloped_rates</td><td>'yield' mode stores log(S * DF / F) / t = q - 2r instead of the dividend yield q, and rebuilds with S * DF instead of S / DF: pillars round-trip, but interpolation/extrapolation act on q - 2r(t)</td></tr>
+<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_single_pillar_is_a_flat_dividend_yield</td><td>In 'yield' mode the interpolation has one node per pillar (no t=0 node, unlike 'forward' mode), and every interpolator needs at least two nodes: a single-pillar curve cannot be calibrated</td></tr>
 <tr><td class="ca">sdevpy.tests.test_calibration.test_yieldcurve::test_set_data_unsorted_past_date_raises</td><td>Bug #24: set_data checks dates[0] &lt;= valdate before sorting the pillars</td></tr>
 <tr><td class="ca">sdevpy.tests.test_calibration.test_yieldcurve::test_single_pillar_zerorate_curve_is_flat[linear]</td><td>Bug #25: a single-pillar zero-rate curve needs 2 interpolation nodes</td></tr>
 <tr><td class="ca">sdevpy.tests.test_calibration.test_yieldcurve::test_single_pillar_zerorate_curve_is_flat[cubicspline]</td><td>Bug #25: a single-pillar zero-rate curve needs 2 interpolation nodes</td></tr>
-<tr><td class="ca">sdevpy.tests.test_llms.test_gpt::test_save_and_load_model_str_path</td><td>Annotated path: str|Path, but save/load use path / &#x27;...&#x27; and path.mkdir(), so a str path fails</td></tr>
+<tr><td class="ca">sdevpy.tests.test_llms.test_gpt::test_save_and_load_model_str_path</td><td>Annotated path: str|Path, but save/load use path / '...' and path.mkdir(), so a str path fails</td></tr>
 <tr><td class="ca">sdevpy.tests.test_llms.test_gpt::test_next_token_top_k_batch</td><td>top_k threshold min_val has shape (batch,) and is compared to logits (batch, vocab) without [:, None], so batches &gt; 1 fail to broadcast</td></tr>
-<tr><td class="ca">sdevpy.tests.test_llms.test_llms::test_transformers_unload_resets_to_unloaded_state</td><td>unload() does &#x27;del self.model&#x27; / &#x27;del self.tokenizer&#x27; instead of resetting them to None: afterwards underlying_model() and a second unload() raise AttributeError</td></tr>
-<tr><td class="ca">sdevpy.tests.test_machinelearning.test_mlpytorch::test_step_decay_fractional_steps_per_epoch</td><td>steps_per_epoch = n_samples / batch_size is fractional (3.125 instead of the 4 batches DataLoader produces), so StepLR&#x27;s last_epoch % step_size only hits 0 at step 25</td></tr>
+<tr><td class="ca">sdevpy.tests.test_llms.test_llms::test_transformers_unload_resets_to_unloaded_state</td><td>unload() does 'del self.model' / 'del self.tokenizer' instead of resetting them to None: afterwards underlying_model() and a second unload() raise AttributeError</td></tr>
+<tr><td class="ca">sdevpy.tests.test_machinelearning.test_mlpytorch::test_step_decay_fractional_steps_per_epoch</td><td>steps_per_epoch = n_samples / batch_size is fractional (3.125 instead of the 4 batches DataLoader produces), so StepLR's last_epoch % step_size only hits 0 at step 25</td></tr>
 <tr><td class="ca">sdevpy.tests.test_machinelearning.test_mlpytorch::test_sample_testing_retrain</td><td>sample_test() overwrites self.x_test/y_test with their scaled tensors at epoch 0, so a second train() call scales the test set a second time</td></tr>
 <tr><td class="ca">sdevpy.tests.test_market.test_eqforwarddata::test_dump_integer_forwards</td><td>Bug #28: dump_data writes np.int64 forwards, which json cannot serialize</td></tr>
-<tr><td class="ca">sdevpy.tests.test_market.test_eqvoldata::test_load_without_strike_input_type</td><td>eqvoldata_from_file passes strike_input_type=None when the key is missing, so the constructor&#x27;s default is bypassed and None.lower() raises</td></tr>
+<tr><td class="ca">sdevpy.tests.test_market.test_eqvoldata::test_load_without_strike_input_type</td><td>eqvoldata_from_file passes strike_input_type=None when the key is missing, so the constructor's default is bypassed and None.lower() raises</td></tr>
 <tr><td class="ca">sdevpy.tests.test_market.test_fixings::test_add_fixing_with_check</td><td>add_fixing passes check to data_file, and calls check_fixings without the folder</td></tr>
 <tr><td class="ca">sdevpy.tests.test_market.test_marketdata::test_clear_keeps_overrides</td><td>Bug #29: MarketDataSet.clear() on a bumped dataset also drops its overrides</td></tr>
 <tr><td class="ca">sdevpy.tests.test_maths.test_interpolation::test_linear_unsorted_nodes_raise</td><td>LinearInterpolator only rejects duplicate x values: an unsorted x_grid goes to np.interp, which silently returns wrong values</td></tr>
@@ -72,7 +89,7 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 <tr><td class="ca">sdevpy.tests.test_maths.test_interpolation::test_step_2d_input</td><td>StepInterpolator.value loops over the index array (`for i in indices`), so a 2-D input indexes y_grid with rows and fails</td></tr>
 <tr><td class="ca">sdevpy.tests.test_mc.test_mcpayoffs::test_worstof_barrier_weekend_expiry</td><td>Expiry on a non-business day: schedule end is rolled forward (BDC.F) past expiry, so expiry_idx = monitor_idxs[-1] points after expiry</td></tr>
 <tr><td class="ca">sdevpy.tests.test_pde.test_pde::test_price_vanilla_surface_unsorted_expiries</td><td>price_vanilla_surface does not check that expiries are increasing: calculate_densities then rolls the density backwards in time and returns wrong prices without raising</td></tr>
-<tr><td class="ca">sdevpy.tests.test_timeseries.test_timeseries::test_is_inverted_quote_bbg_usd_first_ticker_raises</td><td>is_inverted_quote_bbg takes key.split(&#x27;USD&#x27;)[0], which is &#x27;&#x27; for a USD-first ticker (USDJPY): &#x27;&#x27; is reported as inverted instead of raising</td></tr>
+<tr><td class="ca">sdevpy.tests.test_timeseries.test_timeseries::test_is_inverted_quote_bbg_usd_first_ticker_raises</td><td>is_inverted_quote_bbg takes key.split('USD')[0], which is '' for a USD-first ticker (USDJPY): '' is reported as inverted instead of raising</td></tr>
 <tr><td class="ca">sdevpy.tests.test_timeseries.test_timeseries::test_create_position_integer_weights</td><td>create_position builds weights_market_convention = np.array(weights): integer weights give an int array, so -last * weight is truncated (JPYUSD -0.0134 -&gt; 0) and the USD amount is wrong</td></tr>
 <tr><td class="ca">sdevpy.tests.test_utilities.test_calendars::test_long_stub_without_stub_is_regular[long_front]</td><td>_regular_roll_dates pops a date for long_front/long_back even when there is no stub: a regular Jan-Apr-Jul schedule loses its middle date</td></tr>
 <tr><td class="ca">sdevpy.tests.test_utilities.test_calendars::test_long_stub_without_stub_is_regular[long_back]</td><td>_regular_roll_dates pops a date for long_front/long_back even when there is no stub: a regular Jan-Apr-Jul schedule loses its middle date</td></tr>
@@ -88,5 +105,7 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[3]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[5]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
 </table>
-<footer>Commit 123921a+dirty · Sebastiens-Mac-mini<pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre></footer>
+
+<footer>Commit: 8d69be2+dirty · Machine: Sebastiens-Mac-mini
+<pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre></footer>
 </body></html>

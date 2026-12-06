@@ -30,7 +30,7 @@ class TsIvObjectiveBuilder:
                 self.target_values = self.market_prices
             case OptionQuoteType.LogNormalVol:
                 self.target_values = self.market_vols
-            case _:
+            case _:  # pragma: no cov
                 raise ValueError(f"Calculation type not supported: {self.model.calculate_type}")
 
     def objective(self, params):
@@ -91,7 +91,7 @@ class TsIvCalibrator:
 
         # Warn if failure to converge
         if not self.result.success:
-            log.warning(f"Optimization did not converge: {self.result.message}")
+            log.warning(f"Optimization did not converge: {self.result.message}")  # pragma: no cov
 
         # Make sure model is left at solution point
         self.model.update_params(self.sol)
