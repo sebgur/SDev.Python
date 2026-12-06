@@ -1,9 +1,10 @@
-# import numpy as np
+import numpy as np
 import pandas as pd
 import datetime as dt
 from sdevpy.conventions.repository import convention_repository
-# from sdevpy.utilities import calendars as cdr
-# from sdevpy.utilities import sessions as ssn
+from sdevpy.utilities import calendars
+from sdevpy.utilities import sessions as ssn
+from sdevpy.calibration.rates.curvestack import CurveStack
 
 
 def swap_series_id(conv_id: str, expiry: str, tenor: str) -> str:
@@ -29,19 +30,19 @@ def swap_series(calib_repo, conv_ids: list[str], expiries: list[str], tenors: li
                             common to all series (inner join)
         Returns a DataFrame with a 'Date' column and one column per series, named conv_id^expiry + x + tenor.
         Each cuve is loaded once and shared by all series that depend on it. """
-    # use_float_cache = kwargs.get('use_float_cache', True)
-    # keep_missing = kwargs.get('keep_missing', False)
-    # scaler = 100.0 # ToDo
+    use_float_cache = kwargs.get('use_float_cache', True)
+    keep_missing = kwargs.get('keep_missing', False)
+    scaler = 100.0 # ToDo
     conv_repo = convention_repository()
 
-    # # Live end date: None, 'live' or today's trading day while in a live session
-    # center = kwargs.get('center', None)
-    # end_day, is_live = ssn.resolve_date_input(end_date, center=center, now=kwargs.get('now', None))
-    # end_date = cdr.to_datetime(end_day)
+    # Live end date: None, 'live' or today's trading day while in a live session
+    center = kwargs.get('center', None)
+    end_day, is_live = ssn.resolve_date_input(end_date, center=center, now=kwargs.get('now', None))
+    live_date = calendars.to_datetime(end_day)
+    end_is_live = is_live and (end_date is None or end_date == 'live'
+                               or pd.Timestamp(end_date).normalize() == pd.Timestamp(live_date))
 
-    curves_by_id = {}
-    # columns = {}
-    # live_specs = {}
+    curves_by_id, columns, live_specs = {}, {}, {}
     for conv_id, expiry, tenor in zip(conv_ids, expiries, tenors, strict=True):
         # Series ID
         series_id = swap_series_id(conv_id, expiry, tenor)
@@ -50,6 +51,9 @@ def swap_series(calib_repo, conv_ids: list[str], expiries: list[str], tenors: li
         # Instrument details
         conv = conv_repo.swap(conv_id)
         index_id = conv.float_index
+        cdr = conv.fixed_calendar
+        fix_freq, fix_dc = conv.fix_freq, conv.fix_daycount
+        flt_freq, flt_dc = conv.flt_freq, conv.flt_daycount
 
         # Curves
         curve_id = index_id
@@ -57,10 +61,37 @@ def swap_series(calib_repo, conv_ids: list[str], expiries: list[str], tenors: li
             available = calib_repo.get_available_curves([curve_id], start_date=start_date, end_date=end_date)
             if not available:
                 raise ValueError(f"Curve {curve_id} not found between {start_date} and {end_date}")
-            else:
-                print(f"Available: {curve_id}")
 
-    return pd.DataFrame({})
+            # Load curves
+            curve_list = [c[curve_id] for c in available.values()]
+            curves_by_id[curve_id] = (list(available), curve_list, CurveStack(curve_list))
+
+        dates, curves, stack = curves_by_id[curve_id]
+
+        # Calculate rates
+        if use_float_cache:
+            sched = float_schedule(dates[0], expiry, tenor, cdr, fix_freq, fix_dc, flt_freq, flt_dc)
+            rates = par_fwd_rates_stacked(stack, stack, sched)
+        else:
+            rates = [par_fwd_rate(date, curve, curve, expiry, tenor, cdr, fix_freq, fix_dc, flt_freq, flt_dc)
+                     for date, curve in zip(dates, curves, strict=True)]
+
+        # Record specs
+        name = swap_series_id(conv_id, expiry, tenor)
+        columns[name] = pd.Series(np.asarray(rates) * scaler, index=dates)
+        live_specs[name] = (conv_id, f"{expiry}x{tenor}")
+
+    # Join over series
+    df = pd.concat(columns, axis=1, join='outer' if keep_missing else 'inner')
+
+    # Replace last one by live if end = live
+    if end_is_live:
+        live_row = {name: swaps.par_rate(live_date, pillar, conv_id) * scaler
+                    for name, (conv_id, pillar) in live_specs.items()}
+        df.loc[pd.Timestamp(live_date)] = pd.Series(live_row)
+        df = df.sort_index()
+
+    return df.rename_axis('Date').reset_index()
 
 
 if __name__ == "__main__":

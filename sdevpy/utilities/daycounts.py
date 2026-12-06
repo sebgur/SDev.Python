@@ -11,8 +11,27 @@ class DayCount(Enum):
     D30E_360 = "30E/360"
     D30_360_EOM = "30/360 EOM"  # SIFMA (SIA) 30/360 for month-end bonds: last day of February counts as the 30th
     ACTACT_ICMA = "ACT/ACT ICMA"
+    ACTACT_ISDA = "ACT/ACT ISDA"
     ACT365_NL = "NL/365" # actual days with Feb 29 not counted / 365 (JGB accrued and simple yield)
     ACT365_CANADIAN = "ACT/365 Canadian bond"  # needs the coupon period: act365_canadian()
+
+
+DAYCOUNT_ALIASES = {
+    "ACT/360": DayCount.ACT360,
+    "ACT/365": DayCount.ACT365F,
+    "30/360": DayCount.D30_360, "30/360EOM": DayCount.D30_360_EOM,
+    "30E/360": DayCount.D30E_360,
+    "ACT/ACT": DayCount.ACTACT_ISDA,
+    "ACT/ACTICMA": DayCount.ACTACT_ICMA
+}
+
+
+def to_daycount(dc_str: str) -> DayCount:
+    """ Convert string to DayCount """
+    alias = dc_str.strip().upper().replace(" ", "")
+    if alias not in DAYCOUNT_ALIASES:
+        raise ValueError(f"Unknown daycount string: {dc_str}")
+    return DAYCOUNT_ALIASES[alias]
 
 
 def yearfraction(start: dt.date, end: dt.date, convention: DayCount) -> float|npt.NDArray[np.float64]:
@@ -30,6 +49,11 @@ def yearfraction(start: dt.date, end: dt.date, convention: DayCount) -> float|np
 
     if convention == DayCount.ACT365_NL:
         result = _nl_days(start, end) / 365.0
+        return float(result) if result.ndim == 0 else result
+
+    if convention == DayCount.ACTACT_ISDA:
+        s, e = np.asarray(start, dtype='datetime64[D]'), np.asarray(end, dtype='datetime64[D]')
+        result = _isda_time(e) - _isda_time(s)
         return float(result) if result.ndim == 0 else result
 
     if convention == DayCount.D30_360:
@@ -82,6 +106,14 @@ def _nl_days(start, end) -> npt.NDArray[np.float64]:
     """ Actual days in (start, end], Feb 29 not counted """
     s, e = np.asarray(start, dtype='datetime64[D]'), np.asarray(end, dtype='datetime64[D]')
     return (e - s).astype(np.float64) - (_leap_days_through(e) - _leap_days_through(s))
+
+
+def _isda_time(d: npt.NDArray[np.datetime64]) -> npt.NDArray[np.float64]:
+    """ Decimal year for ACT/ACT ISDA: year + days since Jan 1 / days in that year """
+    y = d.astype('datetime64[Y]')
+    y0 = y.astype('datetime64[D]')
+    n = ((y + np.timedelta64(1, 'Y')).astype('datetime64[D]') - y0).astype(np.float64)
+    return y.astype(np.float64) + (d - y0).astype(np.float64) / n
 
 
 def _leap_days_through(d: npt.NDArray[np.datetime64]) -> npt.NDArray[np.int64]:

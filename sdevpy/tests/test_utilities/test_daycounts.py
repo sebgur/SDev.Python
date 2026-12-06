@@ -72,7 +72,8 @@ def test_30_360_accepts_datetimes():
     assert dc.yearfraction(s, e, dc.DayCount.D30_360) == pytest.approx(182 / 360, abs=1e-15)
 
 
-@pytest.mark.parametrize("convention", [dc.DayCount.ACT360, dc.DayCount.ACT365F, dc.DayCount.ACT365_NL])
+@pytest.mark.parametrize("convention", [dc.DayCount.ACT360, dc.DayCount.ACT365F, dc.DayCount.ACT365_NL,
+                                        dc.DayCount.ACTACT_ISDA])
 def test_act_vectorized(convention):
     """ Lists/arrays of dates give an array matching the scalar results; scalars give a float """
     starts = [dt.date(2023, 12, 31), dt.date(2024, 2, 28), dt.date(2024, 2, 29)]
@@ -105,6 +106,42 @@ def test_act365_nl_matches_day_by_day_count(start, end):
     s, e = dt.date(*start), dt.date(*end)
     expected = _nl_days_brute(s, e) if s <= e else -_nl_days_brute(e, s)
     assert dc.yearfraction(s, e, dc.DayCount.ACT365_NL) * 365 == pytest.approx(expected, abs=1e-12)
+
+
+_ISDA_CASES = [((2003, 11, 1), (2004, 5, 1), 61 / 365 + 121 / 366),          # ISDA 2006 example, across year end
+               ((2021, 3, 1), (2021, 9, 1), 184 / 365),                      # within a non-leap year
+               ((2024, 3, 1), (2024, 9, 1), 184 / 366),                      # within a leap year
+               ((2020, 1, 1), (2021, 1, 1), 1.0),                            # full leap year
+               ((2019, 12, 15), (2022, 3, 15), 17 / 365 + 2.0 + 73 / 365),  # two full years in between
+               ((2025, 3, 1), (2025, 3, 1), 0.0),                            # empty
+               ((2004, 5, 1), (2003, 11, 1), -(61 / 365 + 121 / 366))]       # negative
+
+
+@pytest.mark.parametrize("start, end, expected", _ISDA_CASES)
+def test_yearfraction_actact_isda(start, end, expected):
+    yf = dc.yearfraction(dt.date(*start), dt.date(*end), dc.DayCount.ACTACT_ISDA)
+    assert type(yf) is float
+    assert yf == pytest.approx(expected, abs=1e-12)
+
+
+def _isda_brute(s, e):
+    """ Sum over the days in [s, e) of 1 / days in that day's year """
+    total, d = 0.0, s
+    while d < e:
+        total += 1.0 / (dt.date(d.year + 1, 1, 1) - dt.date(d.year, 1, 1)).days
+        d += dt.timedelta(days=1)
+    return total
+
+
+@pytest.mark.parametrize("start, end", [((1899, 12, 1), (1901, 3, 1)),   # 1900 not a leap year
+                                        ((1999, 12, 1), (2001, 3, 1)),   # 2000 is
+                                        ((2024, 2, 29), (2024, 3, 1)),   # Feb 29 itself
+                                        ((2023, 7, 14), (2031, 2, 3)),   # several years, two leap years
+                                        ((2028, 6, 20), (2027, 12, 20))])  # negative
+def test_actact_isda_matches_day_by_day_sum(start, end):
+    s, e = dt.date(*start), dt.date(*end)
+    expected = _isda_brute(s, e) if s <= e else -_isda_brute(e, s)
+    assert dc.yearfraction(s, e, dc.DayCount.ACTACT_ISDA) == pytest.approx(expected, abs=1e-12)
 
 
 @pytest.mark.parametrize("convention", [dc.DayCount.ACTACT_ICMA, dc.DayCount.ACT365_CANADIAN])
@@ -140,3 +177,28 @@ def test_icma_yearfraction():
     assert dc.icma_yearfraction(q[0], q[2], q, 2) == 1.0
     s, e = dt.date(2024, 4, 15), dt.date(2024, 10, 15)  # 91 days in the first, 92 in the second period
     assert dc.icma_yearfraction(s, e, q, 2) == pytest.approx(91 / (2 * 182) + 92 / (2 * 184), abs=1e-15)
+
+
+_DAYCOUNT_STRINGS = [("ACT/360", dc.DayCount.ACT360),
+                     ("act/365", dc.DayCount.ACT365F),
+                     (" 30/360 ", dc.DayCount.D30_360),
+                     ("30/360 EOM", dc.DayCount.D30_360_EOM),
+                     ("30E/360", dc.DayCount.D30E_360),
+                     ("Act/Act", dc.DayCount.ACTACT_ISDA)]
+
+
+@pytest.mark.xfail(strict=True, raises=AttributeError, reason="to_daycount calls .upper without parentheses")
+@pytest.mark.parametrize("dc_str, expected", _DAYCOUNT_STRINGS)
+def test_to_daycount(dc_str, expected):
+    assert dc.to_daycount(dc_str) is expected
+
+
+@pytest.mark.xfail(strict=True, raises=AttributeError, reason="to_daycount calls .upper without parentheses")
+def test_to_daycount_unknown_raises():
+    with pytest.raises(ValueError, match="Unknown daycount string"):
+        dc.to_daycount("BUS/252")
+
+
+@pytest.mark.xfail(strict=True, reason="to_daycount removes spaces, so the 'ACT/ACT ICMA' key can never match")
+def test_to_daycount_actact_icma():
+    assert dc.to_daycount("ACT/ACT ICMA") is dc.DayCount.ACTACT_ICMA

@@ -1,9 +1,10 @@
 import datetime as dt
+import numpy as np
 from dataclasses import dataclass
 from collections.abc import Callable
-import numpy as np
 import numpy.typing as npt
 from sdevpy.utilities import timegrids
+from sdevpy.utilities.calendars import BDC, Calendar, make_calendar
 from sdevpy.utilities.schedules import SwapScheduler
 
 DiscountFunction = Callable[[npt.NDArray[np.float64]], npt.NDArray[np.float64]]
@@ -42,6 +43,35 @@ def float_leg_pv(st: SwapTimes, df_disc: DiscountFunction, df_proj: DiscountFunc
 def par_rate(st: SwapTimes, df_disc: DiscountFunction, df_proj: DiscountFunction | None = None) -> float:
     """ Fixed rate that makes the swap worth zero """
     return float_leg_pv(st, df_disc, df_proj) / annuity(st, df_disc)
+
+
+@dataclass(frozen=True)
+class FloatSchedule:
+    """ Swap schedule expressed as model times and accruals. Built once, then resused for any
+        curve whose valdate plays the role of the base date. """
+    fix_pay_t: np.ndarray  # fixed leg payment times
+    fix_acc: np.ndarray  # fixed leg accruals
+    flt_start_t: np.ndarray  # float leg accrual starts
+    flt_end_t: np.ndarray  # float leg accrual ends
+    flt_acc: np.ndarray  # float leg accruals
+    index_acc: np.ndarray  # index accruals
+    unique_t: np.ndarray  # sorted unique times across both legs (ToDo: check for keta-ochi)
+    i_fix_pay: np.ndarray  # index of each fixed payment time in unique_t
+    i_flt_start: np.ndarray  # index of each float start time in unique_t
+    i_flt_end: np.ndarray  # index of each float end time in unique_t
+
+
+def float_schedule(base_date: dt.datetime, expiry: str, tenor: str, cdr_ccy: str,
+                   fix_freq: str, fix_dc: str, flt_freq: str, flt_dc: str,
+                   index_dc: str=None, bdc: BDC=BDC.MF, spot_lag: int=0,
+                   stub: str="short_front", calendar: Calendar=None) -> FloatSchedule:
+    """ Build a swap schedule once on base_date and convert it to model times,
+        using the same time measure as the curves """
+    cal = calendar or make_calendar(cdr_ccy)
+    fix_dc = parse_daycount(fix_dc)
+    flt_dc = parse_daycount(flt_dc)
+    index_dc = parse_daycount(index_dc) if index_dc is not None else flt_dc
+
 
 
 if __name__ == "__main__":
