@@ -1,4 +1,3 @@
-""" Various utilities for software versions and so on """
 import os
 from pathlib import Path
 import struct
@@ -11,8 +10,8 @@ from sdevpy.maths.constants import EPS
 
 
 def workpath() -> Path:  # pragma: no cov
-    """ Local path for input/output of text files. Returns the content of the environment variable SDEVPY_DATA if present.
-        If absent, return home/sdevpy """
+    """ Local path for input/output of text files. Returns the content of the environment variable SDEVPY_DATA if
+        present. If absent, return home/sdevpy """
     path = Path(os.environ.get('SDEVPY_DATA', Path.home() / 'sdevpy'))
     return path
 
