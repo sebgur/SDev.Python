@@ -23,56 +23,202 @@ pre{background:#161b22;border:1px solid #30363d;padding:6px 10px;white-space:pre
 .xf{background:#0d1117;color:#d29922;padding:0 6px;font-weight:600}
 .neg{background:#0d1117;color:#f85149;padding:0 6px;font-weight:600}
 footer{margin-top:12px;color:#8b949e;font-size:0.85em}
+nav{background:#161b22;border:1px solid #30363d;padding:6px 14px;margin:12px 0}
+nav ol{margin:4px 0;padding-left:20px}nav ol ol{margin:0}
+h3{margin:16px 0 4px;font-size:1.02em;color:#58a6ff}h4{margin:12px 0 2px;font-size:0.95em;color:#8b949e}
+.key{border-left:3px solid #d29922;background:#161b22;padding:6px 12px;margin:8px 0}
+dt{font-weight:600;margin-top:6px}dd{margin:0 0 0 20px;color:#c9d1d9}
+code{background:#161b22;padding:0 4px}
+td{text-align:left}
 </style>
 </head>
 <body>
-<div class="box na"><h1>Quant research notes</h1><p>1 entries · last updated 2026-12-06 10:41</p></div>
-<h2>Contents</h2>
-<ol class="toc">
-<li><a href="#e1">1. Where to start: what a strategy is &amp; reading path</a> <span class="cg">2026-12-06</span></li>
-<!-- qr:toc-end -->
+<div class="box na"><h1>Quant research notes</h1><p>Backtesting &amp; quant research handbook · last updated 2026-12-06 11:43</p></div>
+
+<nav>
+<ol>
+<li><a href="#foundations">Foundations</a>
+<ol>
+<li><a href="#what-is-a-strategy">What "strategy" means</a></li>
+</ol></li>
+<li><a href="#strategy-families">Strategy families</a>
+<ol>
+<li><a href="#classification-axes">Classification axes</a></li>
+<li><a href="#strategy-catalogue">Catalogue of strategies</a></li>
+</ol></li>
+<li><a href="#signal-research">Signal research</a>
+<ol>
+<li><a href="#signal-evaluation">Evaluating a signal</a></li>
+</ol></li>
+<li><a href="#backtesting-methodology">Backtesting methodology</a>
+<ol>
+<li><a href="#how-backtests-lie">How backtests lie</a></li>
+<li><a href="#backtest-architectures">Architectures: event-driven vs vectorised</a></li>
+</ol></li>
+<li><a href="#machine-learning">Machine learning in quant research</a>
+<ol>
+<li><a href="#ml-where-it-helps">Where ML helps</a></li>
+<li><a href="#ml-why-harder">Why ML is harder in finance</a></li>
+<li><a href="#jansen-ml4t">Jansen, <i>Machine Learning for Algorithmic Trading</i></a></li>
+</ol></li>
+<li><a href="#sdevpy-backtesting">sdevpy backtesting component</a>
+<ol>
+<li><a href="#sdevpy-design-notes">Design notes</a></li>
+</ol></li>
+<li><a href="#learning-plan">Learning plan &amp; progress</a>
+<ol>
+<li><a href="#reading-path">Reading path (in order)</a></li>
+<li><a href="#hands-on">Hands-on, in parallel</a></li>
+<li><a href="#progress">Progress</a></li>
+</ol></li>
+<li><a href="#reading-list">Reading list</a></li>
+<li><a href="#glossary">Glossary</a></li>
+<li><a href="#change-log">Change log</a></li>
 </ol>
+</nav>
 
-<hr id="e1">
-<h2><span class="ca">#1</span> Where to start: what a strategy is &amp; reading path</h2>
-<p><span class="cg">2026-12-06</span> · <i>Planning a project to train in strategy backtesting and quant research (learn from scratch + build an advanced component in sdevpy). Quant finance background but no quant research experience, very little backtesting, and unclear what alpha researchers mean by "strategy". Where to start, which books/materials?</i></p>
+<h2 id="foundations">1. Foundations</h2>
 
-<h3>What "strategy" means</h3>
+<h3 id="what-is-a-strategy">What "strategy" means</h3>
 <p>For an alpha researcher, a strategy is a rule that maps the information available at time <i>t</i> to target positions, and it is judged on its returns after costs. It has four layers:</p>
 <ol>
 <li><b>Signal / alpha:</b> a forecast of future returns. Usually it predicts residual returns, meaning what's left after market and factor exposure. Examples: 12-month momentum, value ratios, carry, short-term reversal, analyst revisions.</li>
 <li><b>Portfolio construction:</b> turning forecasts into positions, through sizing, risk targeting, neutralisation (market, sector, factors), and constraints.</li>
 <li><b>Execution and costs:</b> turnover, spread, market impact, financing and borrow. Many signals that look good on paper die here.</li>
-<li><b>Evaluation:</b> Sharpe, information coefficient (IC), turnover, drawdowns, capacity, decay, and above all whether the result is real or overfit.</li>
+<li><b>Evaluation:</b> Sharpe, information coefficient (IC), turnover, drawdowns, capacity, decay, and above all whether the result is real or overfit (see <a href="#signal-evaluation">Evaluating a signal</a> and <a href="#how-backtests-lie">How backtests lie</a>).</li>
 </ol>
+<p>For the ways strategies are classified, see <a href="#classification-axes">Classification axes</a>.</p>
+
+<h2 id="strategy-families">2. Strategy families</h2>
+
+<h3 id="classification-axes">Classification axes</h3>
 <p>Strategies split along two axes:</p>
 <ul>
 <li><b>Cross-sectional vs time-series.</b> Cross-sectional means ranking assets against each other and going long/short, usually market-neutral (equity stat-arb, factor investing). Time-series means trading each asset against its own history (trend following and carry on futures).</li>
 <li><b>Horizon.</b> Ranges from intraday to monthly.</li>
 </ul>
-<p>The big change from derivatives pricing: you work under P, not Q, and there is no ground truth. A good signal has an IC of only 0.02–0.05. Your main enemy isn't numerical error. It's overfitting, lookahead and survivorship bias.</p>
 
-<h3>Reading path (in order)</h3>
-<p><b>1. Vocabulary and intuition, about 2 weeks</b></p>
+<h3 id="strategy-catalogue">Catalogue of strategies</h3>
+<p>Typical signals: 12-month momentum, value ratios, carry, short-term reversal, analyst revisions. Where to read about them (details in the <a href="#reading-list">Reading list</a>, stage 4 of the <a href="#reading-path">Reading path</a>):</p>
+<ul>
+<li>Antti Ilmanen, <i>Expected Returns</i>: a map of the risk premia and why they exist.</li>
+<li>Momentum: Jegadeesh &amp; Titman (1993); time-series momentum: Moskowitz, Ooi &amp; Pedersen, <i>Time Series Momentum</i> (2012).</li>
+<li>Factors: Fama &amp; French (1993); Asness, Moskowitz &amp; Pedersen, <i>Value and Momentum Everywhere</i> (2013).</li>
+<li>Carry: Koijen et al., <i>Carry</i> (2018).</li>
+<li>Mean reversion and momentum: Ernest Chan, <i>Algorithmic Trading</i>.</li>
+<li>Formulaic stat-arb alphas: Kakushadze, <i>101 Formulaic Alphas</i>.</li>
+</ul>
+
+<h2 id="signal-research">3. Signal research</h2>
+
+<h3 id="signal-evaluation">Evaluating a signal</h3>
+<ul>
+<li>Metrics: Sharpe, information coefficient (IC), turnover, drawdowns, capacity, decay, and above all whether the result is real or overfit.</li>
+<li>A good signal has an IC of only 0.02–0.05.</li>
+<li>Fundamental law of active management (Grinold &amp; Kahn): IR ≈ IC·√breadth.</li>
+<li>Tools: <b>Alphalens</b> produces IC and factor tear sheets; <b>WorldQuant BRAIN</b> returns IC, Sharpe and turnover for a formulaic alpha.</li>
+<li>Combining many weak signals nonlinearly is the strongest use case for ML (see <a href="#ml-where-it-helps">Where ML helps</a>).</li>
+</ul>
+
+<h2 id="backtesting-methodology">4. Backtesting methodology</h2>
+
+<h3 id="how-backtests-lie">How backtests lie</h3>
+<p>In alpha research there is no ground truth, and signals are weak (a good one has an IC of only 0.02–0.05, see <a href="#signal-evaluation">Evaluating a signal</a>). Your main enemy isn't numerical error: it's overfitting, lookahead and survivorship bias. With ML models, leakage through overlapping labels, full-sample normalisation and point-in-time problems adds to these (see <a href="#ml-why-harder">Why ML is harder in finance</a>). References:</p>
+<ul>
+<li>López de Prado, <i>Advances in Financial Machine Learning</i> (AFML), backtesting chapters: purged/embargoed cross-validation, backtest overfitting, deflated Sharpe.</li>
+<li>Harvey, Liu &amp; Zhu, <i>"…and the Cross-Section of Expected Returns"</i> (2016), on multiple testing.</li>
+<li>Bailey, Borwein, López de Prado &amp; Zhu, <i>"The Probability of Backtest Overfitting"</i>.</li>
+<li>Ernest Chan, <i>Quantitative Trading</i> (2nd ed.) has a good chapter on backtesting pitfalls.</li>
+</ul>
+<p>Validation by reproduction: reproduce a known result from scratch (e.g. cross-sectional momentum on the Ken French data library, time-series momentum on continuous futures) before trying anything new. Since you know the answer in advance, the result also checks your backtester.</p>
+<div class="key">There is no ground truth: the main enemies are overfitting, lookahead and survivorship bias, not numerical error. Read AFML's backtesting chapters before you trust any of your own results.</div>
+
+<h3 id="backtest-architectures">Architectures: event-driven vs vectorised</h3>
+<p>The event-driven vs vectorised split is the first design decision you'll face. Reference implementations:</p>
+<ul>
+<li><b>zipline-reloaded</b>: event-driven design.</li>
+<li><b>vectorbt</b>: vectorised design.</li>
+</ul>
+
+<h2 id="machine-learning">5. Machine learning in quant research</h2>
+<p>ML is useful, but in narrower ways than the hype suggests, and only on top of sound backtesting practice (<a href="#backtesting-methodology">Backtesting methodology</a>).</p>
+
+<h3 id="ml-where-it-helps">Where ML helps</h3>
+<ul>
+<li><b>Combining many weak signals in nonlinear ways.</b> This is the strongest case. Gu, Kelly &amp; Xiu, <i>Empirical Asset Pricing via Machine Learning</i> (2020), find that trees and neural nets beat linear models at predicting the cross-section of US stock returns. Much of the gain sits in small, less liquid stocks, where trading costs eat into it.</li>
+<li><b>Unstructured data:</b> text (news, filings, earnings calls) and other alternative data, where you can't hand-craft features.</li>
+<li><b>Forecasting secondary quantities:</b> volatility, trading volume, market impact, regimes. These are easier to predict than returns and feed into sizing and execution.</li>
+</ul>
+
+<h3 id="ml-why-harder">Why ML is harder in finance</h3>
+<ul>
+<li><b>The data is very noisy.</b> With ICs around 0.02–0.05, a flexible model fits noise very easily.</li>
+<li><b>Markets change over time.</b> The relationships you fit drift.</li>
+<li><b>There's little data per independent observation,</b> and the labels overlap: 20-day forward returns sampled daily share most of their days.</li>
+<li><b>Leakage is subtle.</b> Information from the future gets in through overlapping labels, through features normalised on the full sample, and through data that wasn't available on the day ("point-in-time" problems).</li>
+</ul>
+<div class="key">The edge comes mostly from methodology (how you build labels, validate, and stop leakage), not from the model. You already know the ML side from your own work in sdevpy; what's new is the finance-specific methodology.</div>
+
+<h3 id="jansen-ml4t">Jansen, <i>Machine Learning for Algorithmic Trading</i></h3>
+<p>Stefan Jansen, <i>Machine Learning for Algorithmic Trading</i> (2nd ed., 2020). A good book for some purposes, but not where to start.</p>
+<h4>Strengths</h4>
+<ul>
+<li><b>Very broad:</b> data sources, alpha factors, Alphalens, Zipline, linear models, trees, NLP, deep learning, reinforcement learning.</li>
+<li><b>Working code for nearly everything</b> in its GitHub repo.</li>
+<li><b>It covers the whole workflow end to end,</b> which is useful when you design your own component (see <a href="#sdevpy-design-notes">Design notes</a>).</li>
+</ul>
+<h4>Weaknesses</h4>
+<ul>
+<li><b>Shallow on each topic.</b> At around 800 pages over that many subjects, it mostly shows how to run each technique, not why it fails or how to tell whether a result is real.</li>
+<li><b>Weak on rigour.</b> Many examples don't make a convincing case that the result would hold up out of sample, which is exactly the trap a beginner can't spot.</li>
+<li><b>The code has aged.</b> It is pinned to old versions of Zipline, TensorFlow and other libraries, so expect trouble setting up the environment.</li>
+<li><b>It assumes you already understand the research framing</b> (signal → portfolio → costs → evaluation) that Chan and Carver give you.</li>
+</ul>
+<p>Starting with it would teach you the tools before the judgement. Use it as a cookbook alongside your own building (see <a href="#reading-path">Reading path</a>).</p>
+
+<h2 id="sdevpy-backtesting">6. sdevpy backtesting component</h2>
+
+<h3 id="sdevpy-design-notes">Design notes</h3>
+<ul>
+<li><b>First decision:</b> event-driven vs vectorised architecture (see <a href="#backtest-architectures">Architectures</a>).</li>
+<li><b>Code worth reading for architecture:</b>
+<ul>
+<li>Carver's <b>pysystemtrade</b></li>
+<li><b>zipline-reloaded</b>: event-driven design</li>
+<li><b>vectorbt</b>: vectorised design</li>
+<li><b>Alphalens</b>: IC and factor tear sheets</li>
+<li>Jansen's <i>Machine Learning for Algorithmic Trading</i> GitHub repo: covers the whole workflow end to end (code pinned to old library versions, see <a href="#jansen-ml4t">Jansen</a>)</li>
+</ul></li>
+<li><b>Validation:</b> reproducing known results (cross-sectional momentum on Ken French data, time-series momentum on continuous futures) checks the backtester, much like the regression-test approach used elsewhere in sdevpy.</li>
+</ul>
+
+<h2 id="learning-plan">7. Learning plan &amp; progress</h2>
+<p>Goal: train in strategy backtesting and quant research from scratch, and build an advanced backtesting component in sdevpy. The ultimate interest is ML in this context, so the path below includes the finance-specific ML methodology.</p>
+
+<h3 id="reading-path">Reading path (in order)</h3>
+<h4>1. Vocabulary and intuition, about 2 weeks</h4>
+<p>Both books are short. They teach what a strategy is.</p>
 <ul>
 <li><b>Ernest Chan, <i>Quantitative Trading</i> (2nd ed.).</b> Light and practical, with a good chapter on backtesting pitfalls. His <i>Algorithmic Trading</i> covers mean reversion and momentum.</li>
 <li><b>Robert Carver, <i>Systematic Trading</i>.</b> The clearest treatment of forecasts → position sizing → risk targeting. <i>Advanced Futures Trading Strategies</i> (2023) is the deeper sequel.</li>
 </ul>
-<p><b>2. How alpha researchers think</b></p>
+<h4>2. How alpha researchers think</h4>
 <ul>
 <li><b>Grinold &amp; Kahn, <i>Active Portfolio Management</i>.</b> The classic for equity alpha. Covers the fundamental law (IR ≈ IC·√breadth), forecasting, and residual returns. Read it selectively.</li>
 <li><b>Michael Isichenko, <i>Quantitative Portfolio Management: The Art and Science of Statistical Arbitrage</i> (2021).</b> Written by a practitioner, and the closest thing to a description of a real stat-arb research pipeline: data, forecasts, combining signals, costs, optimisation. It should suit your background well.</li>
 </ul>
-<p><b>3. How backtests lie</b></p>
+<h4>3. How backtests lie, and finance-specific ML methodology</h4>
 <ul>
-<li><b>López de Prado, <i>Advances in Financial Machine Learning</i>.</b> Read the backtesting chapters: purged/embargoed cross-validation, backtest overfitting, deflated Sharpe. Skip the ML hype on a first read.</li>
+<li><b>López de Prado, <i>Advances in Financial Machine Learning</i>.</b> Read the backtesting chapters: purged/embargoed cross-validation, backtest overfitting, deflated Sharpe. Skip the ML hype on a first read. With ML in mind it is more relevant to you than Jansen, because it is about the methodology: labelling, purged cross-validation, overfitting.</li>
+<li><b>Kelly &amp; Xiu, <i>Financial Machine Learning</i> (2023).</b> A survey, free on SSRN and rigorous, written by people who publish the empirical results.</li>
 <li><b>Papers:</b>
 <ul>
 <li>Harvey, Liu &amp; Zhu, <i>"…and the Cross-Section of Expected Returns"</i> (2016), on multiple testing.</li>
 <li>Bailey, Borwein, López de Prado &amp; Zhu, <i>"The Probability of Backtest Overfitting"</i>.</li>
+<li>Gu, Kelly &amp; Xiu, <i>Empirical Asset Pricing via Machine Learning</i> (2020): the reference paper on ML for return prediction.</li>
 </ul></li>
 </ul>
-<p><b>4. The catalogue of strategies</b></p>
+<h4>4. The catalogue of strategies</h4>
 <ul>
 <li><b>Antti Ilmanen, <i>Expected Returns</i>.</b> A map of the risk premia and why they exist.</li>
 <li><b>Foundational papers:</b>
@@ -85,8 +231,15 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 </ul></li>
 <li><b>Kakushadze, <i>101 Formulaic Alphas</i>.</b> Shows concretely what an "alpha" is in a stat-arb shop.</li>
 </ul>
+<h4>Alongside your own building: Jansen as a cookbook</h4>
+<ul>
+<li>Dip into specific chapters of Jansen's <i>Machine Learning for Algorithmic Trading</i> when you need a technique.</li>
+<li>Its alpha-factor and Alphalens chapters are good practice.</li>
+<li>Don't read it cover to cover, and don't start with it (see <a href="#jansen-ml4t">Jansen</a>).</li>
+</ul>
+<div class="key"><b>If you only read two books:</b> Carver's <i>Systematic Trading</i>, then Isichenko. Read AFML's backtesting chapters before you trust any of your own results. For ML, learn the finance-specific methodology (AFML, Kelly &amp; Xiu) before the tools (Jansen).</div>
 
-<h3>Hands-on, in parallel</h3>
+<h3 id="hands-on">Hands-on, in parallel</h3>
 <ul>
 <li><b>WorldQuant BRAIN</b> (free) lets you write formulaic alphas and get IC, Sharpe and turnover back. It's the fastest way to learn what researchers mean by "an alpha".</li>
 <li><b>Reproduce a known result from scratch</b> before trying anything new. Good candidates:
@@ -95,17 +248,73 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 <li>time-series momentum on continuous futures</li>
 </ul>
 <p>Since you know the answer in advance, the result also checks your backtester, much like your regression-test approach.</p></li>
-<li><b>Code worth reading for architecture</b> (useful later when you design the sdevpy component):
+<li><b>Jansen's alpha-factor and Alphalens chapters</b> are good practice.</li>
+<li><b>Code worth reading for architecture</b> (useful later when you design the sdevpy component): pysystemtrade, zipline-reloaded, vectorbt, Alphalens (see <a href="#sdevpy-design-notes">Design notes</a>).</li>
+</ul>
+
+<h3 id="progress">Progress</h3>
 <ul>
-<li>Carver's <b>pysystemtrade</b></li>
-<li><b>zipline-reloaded</b>: event-driven design</li>
-<li><b>vectorbt</b>: vectorised design</li>
-<li><b>Alphalens</b>: IC and factor tear sheets</li>
+<li>2026-12-06: project started. Starting point: quant finance background, no quant research experience, very little backtesting.</li>
 </ul>
-<p>The event-driven vs vectorised split is the first design decision you'll face.</p></li>
+
+<h2 id="reading-list">Reading list</h2>
+<table>
+<tr><th>Resource</th><th>Type</th><th>Topic</th><th>Notes</th></tr>
+<tr><td>Ernest Chan, <i>Quantitative Trading</i> (2nd ed.)</td><td>book</td><td>Vocabulary, backtesting pitfalls</td><td>Stage 1. Light and practical; good chapter on backtesting pitfalls.</td></tr>
+<tr><td>Ernest Chan, <i>Algorithmic Trading</i></td><td>book</td><td>Mean reversion, momentum</td><td>Stage 1 companion.</td></tr>
+<tr><td>Robert Carver, <i>Systematic Trading</i></td><td>book</td><td>Forecasts, position sizing, risk targeting</td><td>Stage 1. Clearest treatment of forecasts → sizing → risk targeting. One of the two must-reads.</td></tr>
+<tr><td>Robert Carver, <i>Advanced Futures Trading Strategies</i> (2023)</td><td>book</td><td>Futures strategies</td><td>Deeper sequel to <i>Systematic Trading</i>.</td></tr>
+<tr><td>Grinold &amp; Kahn, <i>Active Portfolio Management</i></td><td>book</td><td>Equity alpha, fundamental law</td><td>Stage 2. The classic; IR ≈ IC·√breadth, forecasting, residual returns. Read selectively.</td></tr>
+<tr><td>Michael Isichenko, <i>Quantitative Portfolio Management: The Art and Science of Statistical Arbitrage</i> (2021)</td><td>book</td><td>Stat-arb research pipeline</td><td>Stage 2. Practitioner view: data, forecasts, combining signals, costs, optimisation. One of the two must-reads.</td></tr>
+<tr><td>López de Prado, <i>Advances in Financial Machine Learning</i></td><td>book</td><td>Backtest overfitting, validation, financial ML methodology</td><td>Stage 3. Backtesting chapters: purged/embargoed CV, backtest overfitting, deflated Sharpe. Skip the ML hype on a first read. More relevant than Jansen for ML: labelling, purged CV, overfitting.</td></tr>
+<tr><td>Kelly &amp; Xiu, <i>Financial Machine Learning</i> (2023)</td><td>paper</td><td>Financial ML survey</td><td>Stage 3. Free on SSRN; rigorous, by authors of the empirical results.</td></tr>
+<tr><td>Harvey, Liu &amp; Zhu, <i>"…and the Cross-Section of Expected Returns"</i> (2016)</td><td>paper</td><td>Multiple testing</td><td>Stage 3.</td></tr>
+<tr><td>Bailey, Borwein, López de Prado &amp; Zhu, <i>"The Probability of Backtest Overfitting"</i></td><td>paper</td><td>Backtest overfitting</td><td>Stage 3.</td></tr>
+<tr><td>Gu, Kelly &amp; Xiu, <i>Empirical Asset Pricing via Machine Learning</i> (2020)</td><td>paper</td><td>ML for return prediction</td><td>Stage 3. The reference paper: trees and neural nets beat linear models on the US cross-section; much of the gain in small, illiquid stocks where costs eat into it.</td></tr>
+<tr><td>Antti Ilmanen, <i>Expected Returns</i></td><td>book</td><td>Risk premia</td><td>Stage 4. Map of the risk premia and why they exist.</td></tr>
+<tr><td>Jegadeesh &amp; Titman (1993)</td><td>paper</td><td>Momentum</td><td>Stage 4, foundational.</td></tr>
+<tr><td>Fama &amp; French (1993)</td><td>paper</td><td>Factors</td><td>Stage 4, foundational.</td></tr>
+<tr><td>Moskowitz, Ooi &amp; Pedersen, <i>Time Series Momentum</i> (2012)</td><td>paper</td><td>Time-series momentum</td><td>Stage 4, foundational.</td></tr>
+<tr><td>Asness, Moskowitz &amp; Pedersen, <i>Value and Momentum Everywhere</i> (2013)</td><td>paper</td><td>Value, momentum</td><td>Stage 4, foundational.</td></tr>
+<tr><td>Koijen et al., <i>Carry</i> (2018)</td><td>paper</td><td>Carry</td><td>Stage 4, foundational.</td></tr>
+<tr><td>Kakushadze, <i>101 Formulaic Alphas</i></td><td>paper</td><td>Formulaic alphas</td><td>Stage 4. Shows concretely what an "alpha" is in a stat-arb shop.</td></tr>
+<tr><td>Stefan Jansen, <i>Machine Learning for Algorithmic Trading</i> (2nd ed., 2020)</td><td>book</td><td>ML workflow, broad survey of techniques</td><td>Cookbook alongside your own building, not a starting point. Broad, working code in GitHub repo, end-to-end workflow; shallow, weak on rigour, code pinned to old library versions. Alpha-factor and Alphalens chapters are good practice.</td></tr>
+<tr><td><i>WorldQuant BRAIN</i></td><td>platform</td><td>Formulaic alphas</td><td>Free. Returns IC, Sharpe and turnover; fastest way to learn what "an alpha" means.</td></tr>
+<tr><td><i>Ken French data library</i></td><td>platform</td><td>Data</td><td>Free. Use to reproduce cross-sectional momentum.</td></tr>
+<tr><td><i>pysystemtrade</i></td><td>code</td><td>Backtester architecture</td><td>Carver's system.</td></tr>
+<tr><td><i>zipline-reloaded</i></td><td>code</td><td>Backtester architecture</td><td>Event-driven design.</td></tr>
+<tr><td><i>vectorbt</i></td><td>code</td><td>Backtester architecture</td><td>Vectorised design.</td></tr>
+<tr><td><i>Alphalens</i></td><td>code</td><td>Signal evaluation</td><td>IC and factor tear sheets.</td></tr>
+</table>
+
+<h2 id="glossary">Glossary</h2>
+<dl>
+<dt>Alpha / signal</dt><dd>A forecast of future returns, usually of residual returns; the first layer of a strategy.</dd>
+<dt>Cross-sectional strategy</dt><dd>Ranks assets against each other and goes long/short, usually market-neutral (equity stat-arb, factor investing).</dd>
+<dt>Deflated Sharpe</dt><dd>Sharpe-ratio tool for backtest overfitting, covered in AFML's backtesting chapters.</dd>
+<dt>Event-driven backtester</dt><dd>One side of the first backtester design decision; example: zipline-reloaded.</dd>
+<dt>Fundamental law of active management</dt><dd>IR ≈ IC·√breadth (Grinold &amp; Kahn).</dd>
+<dt>Information coefficient (IC)</dt><dd>Signal evaluation metric; a good signal has an IC of only 0.02–0.05.</dd>
+<dt>Leakage</dt><dd>Future information getting into a model, through overlapping labels, full-sample feature normalisation or point-in-time problems.</dd>
+<dt>Neutralisation</dt><dd>Part of portfolio construction: removing market, sector or factor exposure from positions.</dd>
+<dt>Overlapping labels</dt><dd>Labels that share most of their data, e.g. 20-day forward returns sampled daily; a source of leakage and of fewer independent observations.</dd>
+<dt>Point-in-time data</dt><dd>Data as it was available on the day; using data that wasn't yet available causes leakage.</dd>
+<dt>Portfolio construction</dt><dd>Turning forecasts into positions through sizing, risk targeting, neutralisation and constraints.</dd>
+<dt>Purged/embargoed cross-validation</dt><dd>Validation technique for backtests, covered in AFML's backtesting chapters.</dd>
+<dt>Residual returns</dt><dd>What's left of returns after market and factor exposure.</dd>
+<dt>Strategy</dt><dd>A rule mapping information available at time <i>t</i> to target positions, judged on returns after costs.</dd>
+<dt>Time-series strategy</dt><dd>Trades each asset against its own history (trend following and carry on futures).</dd>
+<dt>Vectorised backtester</dt><dd>The other side of the first backtester design decision; example: vectorbt.</dd>
+</dl>
+
+<h2 id="change-log">Change log</h2>
+<ul>
+<li>2026-12-06: added part 5 "Machine learning in quant research" (where ML helps, why it's harder in finance, review of Jansen's book); reading path stage 3 extended with finance-specific ML methodology (AFML, Kelly &amp; Xiu, Gu-Kelly-Xiu) and a "Jansen as a cookbook" step; new reading-list rows, glossary terms (leakage, overlapping labels, point-in-time data) and a design-notes reference; sdevpy and Learning plan parts renumbered 6 and 7.</li>
+<li>2026-12-06: removed the "P vs Q mindset" section (Foundations) and its glossary entry, per editorial decision; its remaining facts (no ground truth, IC 0.02–0.05, overfitting/lookahead/survivorship as the main enemies rather than numerical error) moved into "How backtests lie".</li>
+<li>2026-12-06: restructured from the chronological entry format into the handbook layout; entry #1 (what a strategy is &amp; reading path) distributed into Foundations, Strategy families, Signal research, Backtesting methodology, sdevpy component and Learning plan; added Reading list, Glossary and Change log.</li>
+<li>2026-12-06: entry #1, where to start: what a strategy is &amp; reading path.</li>
 </ul>
-<p><b>If you only read two books:</b> Carver's <i>Systematic Trading</i>, then Isichenko. Read AFML's backtesting chapters before you trust any of your own results.</p>
-<!-- qr:entries-end -->
-<footer>Backtesting &amp; quant research learning project · claude/qr_notes.html</footer>
+
+<footer>claude/qr_notes.html · edited by qr-writer</footer>
 </body>
 </html>
