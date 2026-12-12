@@ -33,8 +33,10 @@ DAYCOUNT_ALIASES = {
 }
 
 
-def to_daycount(dc_str: str) -> DayCount:
-    """ Convert string to DayCount """
+def to_daycount(dc_str: str|DayCount) -> DayCount:
+    """ Convert string to DayCount, DayCount passes through """
+    if isinstance(dc_str, DayCount):
+        return dc_str
     alias = dc_str.strip().upper().replace(" ", "")
     if alias not in DAYCOUNT_ALIASES:
         raise ValueError(f"Unknown daycount string: {dc_str}")

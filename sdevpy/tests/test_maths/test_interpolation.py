@@ -348,3 +348,30 @@ def test_custom_eps():
                                   (np.int64(2), 0)])
 def test_safe_len(x, n):
     assert itp.safe_len(x) == n
+
+
+def _eval_pieces(p, t):
+    """ Evaluate a PiecewisePoly as CurveStack does: right-closed interval search, then the extrapolation lines """
+    idx = np.clip(np.searchsorted(p.x, t, side='right') - 1, 0, p.c.shape[1] - 1)
+    y = sum(p.c[k, idx] * (t - p.x[idx]) ** (p.c.shape[0] - 1 - k) for k in range(p.c.shape[0]))
+    y = np.where(t < p.x_left - p.eps, p.left[0] + p.left[1] * (t - p.x_left), y)
+    return np.where(t > p.x_right + p.eps, p.right[0] + p.right[1] * (t - p.x_right), y)
+
+
+@pytest.mark.parametrize("l_extrap, r_extrap", [('builtin', 'builtin'), ('flat', 'linear')])
+def test_step_pieces_match_value(l_extrap, r_extrap):
+    x, y = np.array([1.0, 2.0, 4.0]), np.array([0.01, 0.02, 0.03])
+    interp = itp.create_interpolation(interp='step', l_extrap=l_extrap, r_extrap=r_extrap, x_grid=x, y_grid=y)
+    t = np.array([0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0])  # nodes included
+    np.testing.assert_allclose(_eval_pieces(interp.pieces(), t), interp.value(t), rtol=0, atol=1e-15)
+
+
+def test_step_right_pieces_not_supported():
+    interp = itp.create_interpolation(interp='step', direction='right', x_grid=[1.0, 2.0], y_grid=[0.1, 0.2])
+    with pytest.raises(NotImplementedError):
+        interp.pieces()
+
+
+def test_extrapolator_has_no_pieces():
+    with pytest.raises(NotImplementedError):
+        itp.FlatExtrapolator(x_grid=[1.0, 2.0], y_grid=[0.1, 0.2]).pieces()

@@ -113,32 +113,34 @@ def float_schedule(valdate: dt.datetime, expiry: str, tenor: str, cdr_ccy: str,
                          i_flt_end=inv[n_fix + n_flt:])
 
 
+def _par_rates(ps: np.ndarray, pf: np.ndarray, sched: FloatSchedule) -> np.ndarray:
+    """ Par rates from discount (ps) and projection (pf) factors on sched.unique_t, shape (..., n_times) """
+    fwds = (pf[..., sched.i_flt_start] / pf[..., sched.i_flt_end] - 1.0) / sched.index_acc
+    float_pv = (ps[..., sched.i_flt_end] * fwds) @ sched.flt_acc
+    fix_annuity = ps[..., sched.i_fix_pay] @ sched.fix_acc
+    return float_pv / fix_annuity
+
+
 def par_rate_unstacked(valdate: dt.datetime, disc_curve, fwd_curve, expiry: str, tenor: str,
-                       cdr_ccy: str, fix_freq: str, fix_dc: str, flt_freq: str, flt_dc: str, index_dc: str,
+                       cdr_ccy: str, fix_freq: str, fix_dc: str, flt_freq: str, flt_dc: str, index_dc: str=None,
                        bdc: BDC=BDC.MF, spot_lag: int=0, stub: str="short_front", calendar: Calendar=None) -> float:
     """ Par rate calculation without stacking """
-    cal = calendar or make_calendar(cdr_ccy)
-    fix_dc = to_daycount(fix_dc)
-    flt_dc = to_daycount(flt_dc)
-    index_dc = to_daycount(index_dc) if index_dc is not None else flt_dc
-
-    start, end = swap_unadjusted_dates(valdate, expiry, tenor, cal, spot_lag)
-    fix_periods = cal.make_periods(start, end, fix_freq, convention=bdc, stub=stub)
-    flt_periods = cal.make_periods(start, end, flt_freq, convention=bdc, stub=stub)
-
-    fix_annuity = annuity(disc_curve, fix_periods, fix_dc)
-    float_pv = float_leg_pv(disc_curve, fwd_curve, flt_periods, flt_dc, index_dc)
-    return float_pv / fix_annuity
+    sched = float_schedule(valdate, expiry, tenor, cdr_ccy, fix_freq, fix_dc, flt_freq, flt_dc, index_dc=index_dc,
+                           bdc=bdc, spot_lag=spot_lag, stub=stub, calendar=calendar)
+    pf = np.asarray(fwd_curve.discount_float(sched.unique_t), dtype=float)
+    ps = pf if disc_curve is fwd_curve else np.asarray(disc_curve.discount_float(sched.unique_t), dtype=float)
+    return float(_par_rates(ps, pf, sched))
 
 
 def par_rates_stacked(disc_stack, fwd_stack, sched: FloatSchedule) -> np.ndarray:
     """ Par rates on a pre-built FloatSchedule for every curve of the stacks """
     pf = fwd_stack.discount_float(sched.unique_t)  # (n_curves, n_times)
     ps = pf if disc_stack is fwd_stack else disc_stack.discount_float(sched.unique_t)
-    fwds = (pf[:, sched.i_flt_start] / pf[:, sched.i_flt_end] - 1.0) / sched.index_acc
-    float_pv = (ps[:, sched.i_flt_end] * fwds) @ sched.flt_acc
-    fix_annuity = ps[:, sched.i_fix_pay] @ sched.fix_acc
-    return float_pv / fix_annuity
+    return _par_rates(ps, pf, sched)
+    # fwds = (pf[:, sched.i_flt_start] / pf[:, sched.i_flt_end] - 1.0) / sched.index_acc
+    # float_pv = (ps[:, sched.i_flt_end] * fwds) @ sched.flt_acc
+    # fix_annuity = ps[:, sched.i_fix_pay] @ sched.fix_acc
+    # return float_pv / fix_annuity
 
 
 if __name__ == "__main__":

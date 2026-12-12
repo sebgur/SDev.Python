@@ -776,5 +776,37 @@
   "missing": 162,
   "coverage_pct": 98.4,
   "runtime_s": 15.3
+ },
+ {
+  "timestamp": "2026-12-12T18:01:53",
+  "commit": "6586675+dirty",
+  "machine": "Sebastiens-Mac-mini",
+  "tf_tests": false,
+  "tests": 2497,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 36,
+  "passed": 2461,
+  "statements": 10112,
+  "missing": 80,
+  "coverage_pct": 99.21,
+  "runtime_s": 15.7
+ },
+ {
+  "timestamp": "2026-12-12T18:44:48",
+  "commit": "6586675+dirty",
+  "machine": "Sebastiens-Mac-mini",
+  "tf_tests": false,
+  "tests": 2497,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 36,
+  "passed": 2461,
+  "statements": 10112,
+  "missing": 78,
+  "coverage_pct": 99.23,
+  "runtime_s": 15.7
  }
 ]

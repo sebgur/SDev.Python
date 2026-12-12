@@ -1,8 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="dark">
-<title>sdevpy test report</title>
-<style>
-body{background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;max-width:1000px;margin:16px auto;padding:0 1em;font-size:16px}
+<html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>sdevpy test report</title>
+<style>body{background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;max-width:1000px;margin:16px auto;padding:0 1em;font-size:16px}
 a{color:#58a6ff}
 .box{padding:8px 14px;margin:0;border-radius:0;color:#0d1117}
 .box h1{margin:0;font-size:1.2em}
@@ -22,52 +20,38 @@ pre{background:#161b22;border:1px solid #30363d;padding:6px 10px;white-space:pre
 .xf{background:#0d1117;color:#d29922;padding:0 6px;font-weight:600}
 .neg{background:#0d1117;color:#f85149;padding:0 6px;font-weight:600}
 footer{margin-top:12px;color:#8b949e;font-size:0.85em}
-
-</style></head>
-<body>
-<div class="box amber"><h1>Coverage: 98.4% (<span class="neg">-0.3%</span>) — 2429 passed, 0 failed, 0 skipped, <span class="xf">36 xfailed</span></h1>
-<p>2026-12-12 17:55:29 · TF tests excluded</p></div>
-<div class="box green"><h1>Runtime: 15.3 s</h1>
-<p>Previous: 19.1 s · Change: -20.0% · Expected for current test count: 19.1 s</p></div>
-
+</style></head><body>
+<div class="box green"><h1>Coverage: 99.2% (+0.0%) — 2461 passed, 0 failed, 0 skipped, <span class="xf">36 xfailed</span></h1>
+<p>2026-12-12 18:44 · TF tests excluded</p></div>
+<div class="box green"><h1>Runtime: 15.7 s</h1><p>Previous: 15.7 s · Change: -0.1% · Expected for 2497 tests: 15.7 s</p></div>
 <h2>Comparison with previous run</h2>
-<table>
-<tr><th></th><th>Previous (12-Dec 12:09)</th><th>Current (12-Dec 17:55)</th><th>Change</th></tr>
-<tr><td>tests</td><td>2465</td><td>2465</td><td>+0</td></tr>
-<tr><td>passed</td><td>2421</td><td>2429</td><td>+8</td></tr>
-<tr><td>failed</td><td>8</td><td>0</td><td>-8</td></tr>
-<tr><td>errors</td><td>0</td><td>0</td><td>+0</td></tr>
-<tr><td>skipped</td><td>0</td><td>0</td><td>+0</td></tr>
-<tr><td>xfailed</td><td>36</td><td>36</td><td>+0</td></tr>
-<tr><td>statements</td><td>10059</td><td>10112</td><td>+53</td></tr>
-<tr><td>untested lines</td><td>127</td><td>162</td><td>+35</td></tr>
-<tr><td>coverage %</td><td>98.74%</td><td>98.40%</td><td class="ca">-0.34</td></tr>
-</table>
-<p>The 8 XPASS(strict) failures in sdevpy/tests/test_utilities/test_daycounts.py (test_to_daycount x6,
-test_to_daycount_unknown_raises, test_to_daycount_actact_icma) are gone: the user removed the three xfail decorators
-and the tests now pass. The coverage drop comes from new untested code: Interpolator.pieces()/extrapolation_line()
-and Interpolation.pieces() in sdevpy/maths/interpolation.py (lines 98, 102, 126, 140, 157, 182-183, 228-231, 234,
-267-268, 271, 284, 302, 354-355), and par_rate_unstacked / par_rates_stacked in sdevpy/rates/swaps.py
-(lines 120-131, 136-141). curvestack.py and swaptimeseries.py stay at 0%, as expected until the CurveStack tests land.</p>
-
+<table><tr><th></th><th>Previous (12-Dec 18:01)</th><th>Current (12-Dec 18:44)</th><th>Change</th></tr>
+<tr><td>tests</td><td>2497</td><td>2497</td><td>0</td></tr>
+<tr><td>passed</td><td>2461</td><td>2461</td><td>0</td></tr>
+<tr><td>failed</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>errors</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>skipped</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>xfailed</td><td>36</td><td>36</td><td>0</td></tr>
+<tr><td>statements</td><td>10112</td><td>10112</td><td>0</td></tr>
+<tr><td>untested lines</td><td>80</td><td>78</td><td>-2</td></tr>
+<tr><td>coverage %</td><td>99.21</td><td>99.23</td><td class="cg">+0.02</td></tr></table>
 <h2>Top 10 files by untested lines</h2>
-<table>
-<tr><th>File</th><th>Total Lines</th><th>Untested</th><th>Coverage %</th></tr>
-<tr><td>sdevpy/calibration/rates/curvestack.py</td><td>63</td><td>63</td><td class="cr">0.0%</td></tr>
-<tr><td>sdevpy/timeseries/swaptimeseries.py</td><td>53</td><td>53</td><td class="cr">0.0%</td></tr>
-<tr><td>sdevpy/maths/interpolation.py</td><td>224</td><td>19</td><td class="cg">91.5%</td></tr>
-<tr><td>sdevpy/rates/swaps.py</td><td>67</td><td>16</td><td class="ca">76.1%</td></tr>
-<tr><td>sdevpy/calibration/rates/yieldcurve.py</td><td>154</td><td>2</td><td class="cg">98.7%</td></tr>
-<tr><td>sdevpy/volatility/impliedvol/models/cubicvol.py</td><td>135</td><td>2</td><td class="cg">98.5%</td></tr>
-<tr><td>sdevpy/volatility/impliedvol/models/svi.py</td><td>69</td><td>2</td><td class="cg">97.1%</td></tr>
-<tr><td>sdevpy/market/eq/eqvoldata.py</td><td>64</td><td>1</td><td class="cg">98.4%</td></tr>
-<tr><td>sdevpy/market/fixings.py</td><td>66</td><td>1</td><td class="cg">98.5%</td></tr>
-<tr><td>sdevpy/market/fx/fxvoldata.py</td><td>62</td><td>1</td><td class="cg">98.4%</td></tr>
-</table>
-
+<table><tr><th>File</th><th>Total Lines</th><th>Untested</th><th>Coverage %</th></tr>
+<tr><td>sdevpy/timeseries/swaptimeseries.py</td><td>55</td><td>55</td><td class="cr">0.0</td></tr>
+<tr><td>sdevpy/rates/swaps.py</td><td>63</td><td>11</td><td class="cg">82.5</td></tr>
+<tr><td>sdevpy/calibration/rates/yieldcurve.py</td><td>154</td><td>2</td><td class="cg">98.7</td></tr>
+<tr><td>sdevpy/volatility/impliedvol/models/cubicvol.py</td><td>135</td><td>2</td><td class="cg">98.5</td></tr>
+<tr><td>sdevpy/volatility/impliedvol/models/svi.py</td><td>69</td><td>2</td><td class="cg">97.1</td></tr>
+<tr><td>sdevpy/market/eq/eqvoldata.py</td><td>64</td><td>1</td><td class="cg">98.4</td></tr>
+<tr><td>sdevpy/market/fixings.py</td><td>66</td><td>1</td><td class="cg">98.5</td></tr>
+<tr><td>sdevpy/market/fx/fxvoldata.py</td><td>62</td><td>1</td><td class="cg">98.4</td></tr>
+<tr><td>sdevpy/utilities/daycounts.py</td><td>108</td><td>1</td><td class="cg">99.1</td></tr>
+<tr><td>sdevpy/volatility/impliedvol/models/logmix.py</td><td>356</td><td>1</td><td class="cg">99.7</td></tr></table>
+<p>As expected: swaptimeseries.py untested (no swap_series tests yet). swaps.py untested lines 118-121
+(<code>_par_rates</code>), 128-132 (<code>par_rate_unstacked</code>), 137-139 (<code>par_rates_stacked</code>).
+daycounts.py line 39 is the new <code>to_daycount</code> DayCount pass-through (<code>return dc_str</code>), not covered by any test yet.</p>
 <h2>Expected failures (xfail)</h2>
-<table>
-<tr><th>Test</th><th>Reason</th></tr>
+<table><tr><th>Test</th><th>Reason</th></tr>
 <tr><td class="ca">sdevpy.tests.test_analytics.test_schadner::test_schadner_accepts_list_strikes</td><td>Bug #23: implied_vol_schadner compares strike &gt;= fwd before converting inputs to arrays</td></tr>
 <tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_nodes_are_the_dividend_yields</td><td>&#x27;yield&#x27; mode stores log(S * DF / F) / t = q - 2r instead of the dividend yield q, and rebuilds with S * DF instead of S / DF: pillars round-trip, but interpolation/extrapolation act on q - 2r(t)</td></tr>
 <tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_extrapolation_with_sloped_rates</td><td>&#x27;yield&#x27; mode stores log(S * DF / F) / t = q - 2r instead of the dividend yield q, and rebuilds with S * DF instead of S / DF: pillars round-trip, but interpolation/extrapolation act on q - 2r(t)</td></tr>
@@ -103,9 +87,7 @@ and Interpolation.pieces() in sdevpy/maths/interpolation.py (lines 98, 102, 126,
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[1]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[2]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[3]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
-<tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[5]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
-</table>
-
-<footer>Commit a7b1b8d+dirty · Machine Sebastiens-Mac-mini
-<pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre></footer>
+<tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[5]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr></table>
+<p>No XPASS: all 36 xfails still fail as pinned.</p>
+<footer>Commit 6586675+dirty · machine Sebastiens-Mac-mini<pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre></footer>
 </body></html>

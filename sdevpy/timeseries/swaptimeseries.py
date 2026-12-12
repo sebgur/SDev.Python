@@ -29,6 +29,7 @@ def swap_series(calib_repo, conv_ids: list[str], expiries: list[str], tenors: li
             - use_float_cache: price on a schedule built once per series (default True)
             - keep_missing: if True, keep dates where some series are missing (outer join), else only dates
                             common to all series (inner join)
+            - live_curves: {curve_id: curve} calibrated on the live session, required when the end date is live.
         Returns a DataFrame with a 'Date' column and one column per series, named conv_id^expiry + x + tenor.
         Each cuve is loaded once and shared by all series that depend on it. """
     use_float_cache = kwargs.get('use_float_cache', True)
@@ -52,14 +53,15 @@ def swap_series(calib_repo, conv_ids: list[str], expiries: list[str], tenors: li
         # Instrument details
         conv = conv_repo.swap(conv_id)
         index_id = conv.float_index
-        cdr = conv.fixed_calendar
-        fix_freq, fix_dc = conv.fix_freq, conv.fix_daycount
-        flt_freq, flt_dc = conv.flt_freq, conv.flt_daycount
+        fx, fl = conv.fixed_leg, conv.float_leg
+        sched_args = dict(cdr_ccy=conv.spot_calendar or fx.calendar, fix_freq=fx.frequency, fix_dc=fx.daycount,
+                          flt_freq=fl.frequency, flt_dc=fl.daycount, index_dc=conv_repo.index(index_id).daycount,
+                          bdc=fx.bdc, spot_lag=conv.spot_lag)
 
         # Curves
         curve_id = index_id
         if curve_id not in curves_by_id:
-            available = calib_repo.get_available_curves([curve_id], start_date=start_date, end_date=end_date)
+            available = calib_repo.get_available_curves([curve_id], start_date=start_date, end_date=live_date)
             if not available:
                 raise ValueError(f"Curve {curve_id} not found between {start_date} and {end_date}")
 
@@ -71,24 +73,28 @@ def swap_series(calib_repo, conv_ids: list[str], expiries: list[str], tenors: li
 
         # Calculate rates
         if use_float_cache:
-            sched = swaps.float_schedule(dates[0], expiry, tenor, cdr, fix_freq, fix_dc, flt_freq, flt_dc)
+            sched = swaps.float_schedule(dates[0], expiry, tenor, **sched_args)
             rates = swaps.par_rates_stacked(stack, stack, sched)
         else:
-            rates = [swaps.par_rate_unstacked(date, curve, curve, expiry, tenor, cdr, fix_freq, fix_dc, flt_freq, flt_dc)
+            rates = [swaps.par_rate_unstacked(date, curve, curve, expiry, tenor, **sched_args)
                      for date, curve in zip(dates, curves, strict=True)]
 
         # Record specs
         name = swap_series_id(conv_id, expiry, tenor)
         columns[name] = pd.Series(np.asarray(rates) * scaler, index=dates)
-        live_specs[name] = (conv_id, f"{expiry}x{tenor}")
+        live_specs[name] = (curve_id, expiry, tenor, sched_args)
 
     # Join over series
     df = pd.concat(columns, axis=1, join='outer' if keep_missing else 'inner')
 
     # Replace last one by live if end = live
     if end_is_live:
-        live_row = {name: swaps.par_rate(live_date, pillar, conv_id) * scaler
-                    for name, (conv_id, pillar) in live_specs.items()}
+        live_curves = kwargs.get('live_curves', None)
+        if live_curves is None:
+            raise ValueError(f"End date {live_date:%d-%b-%Y} is live: pass live_curves={{curve_id: curve}}")
+        live_row = {name: swaps.par_rate_unstacked(live_date, live_curves[cid], live_curves[cid], expiry, tenor,
+                                                   **args) * scaler
+                    for name, (cid, expiry, tenor, args) in live_specs.items()}
         df.loc[pd.Timestamp(live_date)] = pd.Series(live_row)
         df = df.sort_index()
 
