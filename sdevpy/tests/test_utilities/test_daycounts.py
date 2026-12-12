@@ -188,19 +188,16 @@ _DAYCOUNT_STRINGS = [("ACT/360", dc.DayCount.ACT360),
                      ("Act/Act", dc.DayCount.ACTACT_ISDA)]
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason="to_daycount calls .upper without parentheses")
 @pytest.mark.parametrize("dc_str, expected", _DAYCOUNT_STRINGS)
 def test_to_daycount(dc_str, expected):
     assert dc.to_daycount(dc_str) is expected
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason="to_daycount calls .upper without parentheses")
 def test_to_daycount_unknown_raises():
     with pytest.raises(ValueError, match="Unknown daycount string"):
         dc.to_daycount("BUS/252")
 
 
-@pytest.mark.xfail(strict=True, reason="to_daycount removes spaces, so the 'ACT/ACT ICMA' key can never match")
 def test_to_daycount_actact_icma():
     assert dc.to_daycount("ACT/ACT ICMA") is dc.DayCount.ACTACT_ICMA
 

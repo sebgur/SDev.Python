@@ -93,6 +93,14 @@ class Interpolator(ABC):
         """ Interpolated values at point x """
         pass
 
+    def pieces(self) -> tuple[np.ndarray, np.ndarray, bool]:
+        """ (breaks, coefs highest power first, extrapolate) for vectorized evaluation """
+        raise NotImplementedError(f"pieces() not available for {type(self).__name__}")
+
+    def extrapolation_line(self, side: str) -> tuple[float, float] | None:
+        """ (value, slope) line used beyond the grid on side 'left'/'right', None = continue the polynomial """
+        return None
+
 
 @register_interpolator("cubicspline")
 class CubicSplineInterpolator(Interpolator):
@@ -114,6 +122,9 @@ class CubicSplineInterpolator(Interpolator):
         y = self.interp(x)
         return y
 
+    def pieces(self):
+        return np.asarray(self.interp.x, float), np.asarray(self.interp.c, float), bool(self.interp.extrapolate)
+
 
 @register_interpolator("pchip")
 class PchipInterpolator(Interpolator):
@@ -124,6 +135,9 @@ class PchipInterpolator(Interpolator):
 
     def value(self, x):
         return self.interp(x)
+
+    def pieces(self):
+        return np.asarray(self.interp.x, float), np.asarray(self.interp.c, float), bool(self.interp.extrapolate)
 
 
 @register_interpolator("akima")
@@ -138,6 +152,9 @@ class AkimaInterpolator(Interpolator):
 
     def value(self, x):
         return self.interp(x)
+
+    def pieces(self):
+        return np.asarray(self.interp.x, float), np.asarray(self.interp.c, float), bool(self.interp.extrapolate)
 
 
 @register_interpolator("bspline")
@@ -160,6 +177,10 @@ class BSplineInterpolator(Interpolator):
     def value(self, x):
         y = self.interp(x)
         return y
+
+    def pieces(self):
+        pp = spi.PPoly.from_spline(self.interp)
+        return np.asarray(pp.x, float), np.asarray(pp.c, float), bool(self.interp.extrapolate)
 
 
 @register_interpolator("step")
@@ -203,6 +224,15 @@ class StepInterpolator(Interpolator):
 
         return y
 
+    def pieces(self):
+        if self.direction != 'left':
+            raise NotImplementedError("pieces() only supports left step interpolation")
+        x, y = np.asarray(self.x_grid, dtype=float), np.asarray(self.y_grid, dtype=float)
+        return np.append(x, x[-1] + 1.0), y[None, :], True  # extra interval holds the last node value
+
+    def extrapolation_line(self, side):
+        return (float(self.y_grid[0]), 0.0) if side == 'left' else (float(self.y_grid[-1]), 0.0)
+
 
 @register_interpolator("linear")
 class LinearInterpolator(Interpolator):
@@ -233,6 +263,13 @@ class LinearInterpolator(Interpolator):
 
         return v
 
+    def pieces(self):
+        x, y = np.asarray(self.x_grid, float), np.asarray(self.y_grid, float)
+        return x, np.vstack([np.diff(y) / np.diff(x), y[:-1]]), True
+
+    def extrapolation_line(self, side):
+        return (self.yl, self.cl) if side == 'left' else (self.yr, self.cr)
+
 
 ######## Extrapolators ############################################################################
 class NoneExtrapolator(Interpolator):
@@ -242,13 +279,9 @@ class NoneExtrapolator(Interpolator):
 
     def value(self, x):
         return np.full(np.shape(x), np.nan)
-        # xlen = safe_len(x)
-        # if xlen == 0:
-        #     v = np.nan
-        # else:
-        #     v = np.asarray([np.nan] * xlen)
 
-        # return v
+    def extrapolation_line(self, side):
+        return np.nan, 0.0
 
 
 class FlatExtrapolator(Interpolator):
@@ -264,18 +297,9 @@ class FlatExtrapolator(Interpolator):
 
     def value(self, x):
         return np.where(x < self.xl + self.eps, self.yl, np.where(x > self.xr - self.eps, self.yr, np.nan))
-        # xlen = safe_len(x)
-        # if xlen == 0:
-        #     v = np.nan
-        # else:
-        #     v = np.asarray([np.nan] * xlen)
-        # below = (x < self.xl + self.eps)
-        # above = (x > self.xr - self.eps)
 
-        # v = np.where(below, self.yl, v)
-        # v = np.where(above, self.yr, v)
-
-        # return v
+    def extrapolation_line(self, side):
+        return (self.yl, 0.0) if side == 'left' else (self.yr, 0.0)
 
 
 def safe_len(x):

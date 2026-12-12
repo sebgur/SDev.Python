@@ -61,8 +61,10 @@ class CurveStack:
         for coef in self.coefs:
             y = y * dx + coef[rows, idx]
         # Extrapolation, same rules as Interpolation.value()
-        below = t_row < (self.x_left + self.eps)[:, None]
-        above = t_row > (self.x_right - self.eps)[:, None]
+        below = t_row < (self.x_left - self.eps)[:, None]
+        above = t_row > (self.x_right + self.eps)[:, None]
+        # below = t_row < (self.x_left + self.eps)[:, None]
+        # above = t_row > (self.x_right - self.eps)[:, None]
         y_left = self.left_value[:, None] + self.left_slope[:, None] * (t_row - self.x_left[:, None])
         y_right = self.right_value[:, None] + self.right_slope[:, None] * (t_row - self.x_right[:, None])
         # Polynomials that may not be extended (e.g. scipy Akima): NaN strictly outside the grid
