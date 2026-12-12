@@ -3,6 +3,7 @@ import numpy as np
 import numpy.typing as npt
 import scipy.interpolate as spi
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from sdevpy.maths import constants
 
 
@@ -52,6 +53,19 @@ def create_extrapolator(interpolator, type: str='builtin', **kwargs):
             return LinearInterpolator(**kwargs)
         case _:
             raise TypeError(f"Unknown extrapolator type: {type}")
+
+
+@dataclass(frozen=True)
+class PiecewisePoly:
+    """ Full description of an Interpolation for vectorized evaluation """
+    x: np.ndarray  # breakpoints (n,)
+    c: np.ndarray  # coefficients (k+1, n-1), highest power first
+    extrapolate: bool  # False: NaN strictly outside [x_left, x_right]
+    x_left: float  # first grid point
+    x_right: float  # last grid point
+    left: tuple[float, float] | None  # (value, slope) line left of the grid, None = continue polynomial
+    right: tuple[float, float] | None  # (value, slope) line right of the grid, None = continue polynomial
+    eps: float  # same boundary tolerance as Interpolation.value()
 
 
 class Interpolator(ABC):
@@ -310,6 +324,14 @@ class Interpolation:
         v = np.where(below, self.l_extrap.value(x), v)
         v = np.where(above, self.r_extrap.value(x), v)
         return v
+
+    def pieces(self) -> PiecewisePoly:
+        """ Piecewise polynomials of the interpolation """
+        x, c, extrapolate = self.interp.pieces()
+        return PiecewisePoly(x=x, c=c, extrapolate=extrapolate, x_left=float(self.x_grid[0]),
+                             x_right=float(self.x_grid[-1]),
+                             left=self.l_extrap.extrapolation_line('left'),
+                             right=self.r_extrap.extrapolation_line('right'), eps=self.eps)
 
 
 if __name__ == "__main__":

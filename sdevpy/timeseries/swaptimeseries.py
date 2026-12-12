@@ -5,6 +5,7 @@ from sdevpy.conventions.repository import convention_repository
 from sdevpy.utilities import calendars
 from sdevpy.utilities import sessions as ssn
 from sdevpy.calibration.rates.curvestack import CurveStack
+from sdevpy.rates import swaps
 
 
 def swap_series_id(conv_id: str, expiry: str, tenor: str) -> str:
@@ -70,10 +71,10 @@ def swap_series(calib_repo, conv_ids: list[str], expiries: list[str], tenors: li
 
         # Calculate rates
         if use_float_cache:
-            sched = float_schedule(dates[0], expiry, tenor, cdr, fix_freq, fix_dc, flt_freq, flt_dc)
-            rates = par_fwd_rates_stacked(stack, stack, sched)
+            sched = swaps.float_schedule(dates[0], expiry, tenor, cdr, fix_freq, fix_dc, flt_freq, flt_dc)
+            rates = swaps.par_rates_stacked(stack, stack, sched)
         else:
-            rates = [par_fwd_rate(date, curve, curve, expiry, tenor, cdr, fix_freq, fix_dc, flt_freq, flt_dc)
+            rates = [swaps.par_rate_unstacked(date, curve, curve, expiry, tenor, cdr, fix_freq, fix_dc, flt_freq, flt_dc)
                      for date, curve in zip(dates, curves, strict=True)]
 
         # Record specs

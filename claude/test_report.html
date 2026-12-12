@@ -1,5 +1,9 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>sdevpy test report</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<title>sdevpy test report</title>
 <style>
 body{background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;max-width:1000px;margin:16px auto;padding:0 1em;font-size:16px}
 a{color:#58a6ff}
@@ -21,39 +25,38 @@ pre{background:#161b22;border:1px solid #30363d;padding:6px 10px;white-space:pre
 .xf{background:#0d1117;color:#d29922;padding:0 6px;font-weight:600}
 .neg{background:#0d1117;color:#f85149;padding:0 6px;font-weight:600}
 footer{margin-top:12px;color:#8b949e;font-size:0.85em}
-</style></head>
+</style>
+</head>
 <body>
-<div class="box green"><h1>Coverage: 99.7% (+0.3%) — 2397 passed, 0 failed, 0 skipped, <span class="xf">36 xfailed</span></h1>
-<p>06-Dec-2026 08:04 · TF tests excluded</p></div>
-<div class="box amber"><h1>Runtime: 19.0 s</h1>
-<p>Previous: 15.0 s · Change: +26.6% · Expected for current test count: 15.0 s</p>
-<p>Likely cause: unexplained (same test count; none of the slowest tests' files changed since the previous run).</p>
-<table><tr><th>Slowest tests</th><th>s</th></tr>
-<tr><td>sdevpy.tests.test_llms.test_gpt::test_gpt_training</td><td>5.37</td></tr>
-<tr><td>sdevpy.tests.test_volatility.test_fxvolcalib::test_calibrate_batch_in_processes</td><td>1.26</td></tr>
-<tr><td>sdevpy.tests.test_volatility.test_localvol_calib::test_calibrate_lv_bysections</td><td>0.66</td></tr>
-<tr><td>sdevpy.tests.test_volatility.test_localvol_calib::test_calibrate_lv_bysections_sol_as_init_and_history</td><td>0.53</td></tr>
-<tr><td>sdevpy.tests.test_volatility.test_fxvolcalib::test_report_structure</td><td>0.36</td></tr>
-</table></div>
+<div class="box red">
+<h1>Coverage: 98.7% (<span class="neg">-0.9%</span>) — 2421 passed, 8 failed, 0 skipped, <span class="xf">36 xfailed</span></h1>
+<p>2026-12-12 12:09 · TF tests excluded</p>
+</div>
+<div class="box green">
+<h1>Runtime: 19.1 s</h1>
+<p>Previous: 19.0 s · Change: +0.3% · Expected for current test count: 19.2 s</p>
+</div>
 
 <h2>Comparison with previous run</h2>
 <table>
-<tr><th>Metric</th><th>Previous (05-Dec 19:58)</th><th>Current (06-Dec 08:04)</th><th>Change</th></tr>
-<tr><td>tests</td><td>2433</td><td>2433</td><td>0</td></tr>
-<tr><td>passed</td><td>2397</td><td>2397</td><td>0</td></tr>
-<tr><td>failed</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><th>Metric</th><th>Previous (06-Dec 08:04)</th><th>Current (12-Dec 12:09)</th><th>Change</th></tr>
+<tr><td>tests</td><td>2433</td><td>2465</td><td>+32</td></tr>
+<tr><td>passed</td><td>2397</td><td>2421</td><td>+24</td></tr>
+<tr><td>failed</td><td>0</td><td>8</td><td class="cr">+8</td></tr>
 <tr><td>errors</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>skipped</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>xfailed</td><td>36</td><td>36</td><td>0</td></tr>
-<tr><td>statements</td><td>9945</td><td>9913</td><td>-32</td></tr>
-<tr><td>untested lines</td><td>63</td><td>35</td><td>-28</td></tr>
-<tr><td>coverage %</td><td>99.37</td><td>99.65</td><td class="cg">+0.28</td></tr>
+<tr><td>statements</td><td>9913</td><td>10059</td><td>+146</td></tr>
+<tr><td>untested lines</td><td>35</td><td>127</td><td>+92</td></tr>
+<tr><td>coverage %</td><td>99.65</td><td>98.74</td><td class="ca">-0.91</td></tr>
 </table>
+<p>Coverage drop: <code>sdevpy/calibration/rates/curvestack.py</code> (new in ec9bb3c) and <code>sdevpy/timeseries/swaptimeseries.py</code> are at 0%; no test imports either module.</p>
 
 <h2>Top 10 files by untested lines</h2>
 <table>
 <tr><th>File</th><th>Total Lines</th><th>Untested</th><th>Coverage %</th></tr>
-<tr><td>sdevpy/timeseries/swaptimeseries.py</td><td>24</td><td>24</td><td class="cr">0.0</td></tr>
+<tr><td>sdevpy/calibration/rates/curvestack.py</td><td>63</td><td>63</td><td class="cr">0.0</td></tr>
+<tr><td>sdevpy/timeseries/swaptimeseries.py</td><td>53</td><td>53</td><td class="cr">0.0</td></tr>
 <tr><td>sdevpy/calibration/rates/yieldcurve.py</td><td>154</td><td>2</td><td class="cg">98.7</td></tr>
 <tr><td>sdevpy/volatility/impliedvol/models/cubicvol.py</td><td>135</td><td>2</td><td class="cg">98.5</td></tr>
 <tr><td>sdevpy/volatility/impliedvol/models/svi.py</td><td>69</td><td>2</td><td class="cg">97.1</td></tr>
@@ -62,7 +65,6 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 <tr><td>sdevpy/market/fx/fxvoldata.py</td><td>62</td><td>1</td><td class="cg">98.4</td></tr>
 <tr><td>sdevpy/volatility/impliedvol/models/logmix.py</td><td>356</td><td>1</td><td class="cg">99.7</td></tr>
 <tr><td>sdevpy/volatility/impliedvol/models/vsvi.py</td><td>88</td><td>1</td><td class="cg">98.9</td></tr>
-<tr><td>sdevpy/analytics/americantree.py</td><td>15</td><td>0</td><td class="cg">100.0</td></tr>
 </table>
 
 <h2>Expected failures (xfail)</h2>
@@ -106,6 +108,34 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[5]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
 </table>
 
-<footer>Commit: 8d69be2+dirty · Machine: Sebastiens-Mac-mini
-<pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre></footer>
-</body></html>
+<h2>Failures</h2>
+<h3><code>sdevpy/tests/test_utilities/test_daycounts.py</code>: XPASS(strict) on 8 tests</h3>
+<p>Affected: <code>test_to_daycount</code> (all 6 parametrizations), <code>test_to_daycount_unknown_raises</code>, <code>test_to_daycount_actact_icma</code>.</p>
+<ul>
+<li><b>Cause</b> (outdated test): both bugs are fixed in the library. <code>to_daycount</code> (sdevpy/utilities/daycounts.py:38) now calls <code>.upper()</code>, and <code>DAYCOUNT_ALIASES</code> has the space-stripped key <code>"ACT/ACTICMA"</code> (line 31), both since ec9bb3c. The strict xfail markers were left in place, so the passing tests are reported as failures. Neither bug has an entry left in claude/known_bugs.md.</li>
+<li><b>Where</b>: <code>sdevpy/tests/test_utilities/test_daycounts.py:191</code>, <code>:197</code>, <code>:203</code></li>
+<li><b>Fix</b>: delete the three decorator lines, keeping the tests as plain tests.</li>
+</ul>
+<p>Current:</p>
+<pre>191: @pytest.mark.xfail(strict=True, raises=AttributeError, reason="to_daycount calls .upper without parentheses")
+192: @pytest.mark.parametrize("dc_str, expected", _DAYCOUNT_STRINGS)
+...
+197: @pytest.mark.xfail(strict=True, raises=AttributeError, reason="to_daycount calls .upper without parentheses")
+198: def test_to_daycount_unknown_raises():
+...
+203: @pytest.mark.xfail(strict=True, reason="to_daycount removes spaces, so the 'ACT/ACT ICMA' key can never match")
+204: def test_to_daycount_actact_icma():</pre>
+<p>Replacement:</p>
+<pre>@pytest.mark.parametrize("dc_str, expected", _DAYCOUNT_STRINGS)
+...
+def test_to_daycount_unknown_raises():
+...
+def test_to_daycount_actact_icma():</pre>
+<p>Bug #30 check: <code>test_float_schedule_spot_starting_empty_expiry</code> (test_swaps.py:133) has no xfail marker and passes.</p>
+
+<footer>
+<p>Commit 1e1e624+dirty · Machine Sebastiens-Mac-mini</p>
+<pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre>
+</footer>
+</body>
+</html>

@@ -2,6 +2,7 @@ import datetime as dt
 from enum import Enum
 import numpy as np
 import numpy.typing as npt
+from sdevpy.utilities.calendars import Period
 
 
 # Act/365 vs Act/365 Fixed
@@ -164,3 +165,13 @@ def _30_360_eom(start: dt.date, end: dt.date) -> float:
 
 def _is_last_of_feb(d: dt.date) -> bool:
     return d.month == 2 and (d + dt.timedelta(days=1)).month == 3
+
+
+_USE_UNADJUSTED = {DayCount.D30_360, DayCount.D30E_360, DayCount.D30_360_EOM}
+
+
+def period_yearfraction(period: Period, daycount: DayCount) -> float:
+    """ yearfraction for a period """
+    if daycount in _USE_UNADJUSTED:
+        return yearfraction(period.unadj_start, period.unadj_end, daycount)
+    return yearfraction(period.adj_start, period.adj_end, daycount)

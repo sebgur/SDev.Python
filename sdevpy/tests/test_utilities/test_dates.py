@@ -337,3 +337,11 @@ def test_today_is_midnight_of_the_local_date():
 def test_advance_int(kwargs, expected):
     """ Years and months first (clipped to month end), then days """
     assert dts.advance_int(dt.datetime(2024, 1, 31), **kwargs) == expected
+
+
+def test_to_datetime():
+    assert dts.to_datetime(dt.date(2026, 10, 23)) == dt.datetime(2026, 10, 23)
+    assert dts.to_datetime(dt.datetime(2026, 10, 23, 15, 30)) == dt.datetime(2026, 10, 23)
+    out = dts.to_datetime([dt.date(2026, 1, 2), dt.datetime(2026, 3, 4, 8)])
+    assert out == [dt.datetime(2026, 1, 2), dt.datetime(2026, 3, 4)]
+    assert all(type(d) is dt.datetime for d in out)

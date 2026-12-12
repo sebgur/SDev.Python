@@ -6,6 +6,9 @@ import numpy.typing as npt
 from sdevpy.utilities import timegrids
 from sdevpy.utilities.calendars import BDC, Calendar, make_calendar
 from sdevpy.utilities.schedules import SwapScheduler
+from sdevpy.utilities.daycounts import to_daycount, period_yearfraction
+from sdevpy.utilities import dates as dts
+
 
 DiscountFunction = Callable[[npt.NDArray[np.float64]], npt.NDArray[np.float64]]
 
@@ -25,6 +28,20 @@ def swap_times(swap: SwapScheduler, valdate: dt.datetime) -> SwapTimes:
     return SwapTimes(timegrids.model_time(valdate, fx.payment), fx.accrual_fraction,
                      timegrids.model_time(valdate, fl.adj_start), timegrids.model_time(valdate, fl.adj_end),
                      timegrids.model_time(valdate, fl.payment))
+
+
+def _as_datetime(date: dt.date|dt.datetime) -> dt.datetime:
+    """ Convert input date to datetime, and if datetime, pass-through """
+    return date if isinstance(date, dt.datetime) else dts.to_datetime(date)
+
+
+def swap_unadjusted_dates(valdate: dt.datetime, expiry: str, tenor: str, cal: Calendar,
+                          spot_lag: int=0) -> tuple[dt.datetime, dt.datetime]:
+    """ Unadjusted start and end dates """
+    spot = cal.add_business_days(valdate, spot_lag) if spot_lag else valdate
+    start = dts.advance(spot, expiry) if expiry else spot
+    end = dts.advance(start, tenor)
+    return _as_datetime(start), _as_datetime(end)
 
 
 def annuity(st: SwapTimes, df_disc: DiscountFunction) -> float:
@@ -61,17 +78,67 @@ class FloatSchedule:
     i_flt_end: np.ndarray  # index of each float end time in unique_t
 
 
-def float_schedule(base_date: dt.datetime, expiry: str, tenor: str, cdr_ccy: str,
+def float_schedule(valdate: dt.datetime, expiry: str, tenor: str, cdr_ccy: str,
                    fix_freq: str, fix_dc: str, flt_freq: str, flt_dc: str,
                    index_dc: str=None, bdc: BDC=BDC.MF, spot_lag: int=0,
                    stub: str="short_front", calendar: Calendar=None) -> FloatSchedule:
     """ Build a swap schedule once on base_date and convert it to model times,
         using the same time measure as the curves """
     cal = calendar or make_calendar(cdr_ccy)
-    fix_dc = parse_daycount(fix_dc)
-    flt_dc = parse_daycount(flt_dc)
-    index_dc = parse_daycount(index_dc) if index_dc is not None else flt_dc
+    fix_dc = to_daycount(fix_dc)
+    flt_dc = to_daycount(flt_dc)
+    index_dc = to_daycount(index_dc) if index_dc is not None else flt_dc
 
+    start, end = swap_unadjusted_dates(valdate, expiry, tenor, cal, spot_lag)
+    fix_periods = [p for p in cal.make_periods(start, end, fix_freq, convention=bdc, stub=stub)
+                   if p.adj_end > p.adj_start]
+    flt_periods = [p for p in cal.make_periods(start, end, flt_freq, convention=bdc, stub=stub)
+                   if p.adj_end > p.adj_start]
+
+    def times(ds):
+        return np.asarray(timegrids.model_time(valdate, [_as_datetime(d) for d in ds]), dtype=float)
+
+    # Unique dates: to avoid calculating the discount factors a second time on the start of the next period
+    fix_pay_t = times([p.adj_end for p in fix_periods])
+    flt_start_t = times([p.adj_start for p in flt_periods])
+    flt_end_t = times([p.adj_end for p in flt_periods])
+    unique_t, inv = np.unique(np.concatenate([fix_pay_t, flt_start_t, flt_end_t]), return_inverse=True)
+    n_fix, n_flt = len(fix_pay_t), len(flt_start_t)
+
+    return FloatSchedule(fix_pay_t=fix_pay_t, fix_acc=np.array([period_yearfraction(p, fix_dc) for p in fix_periods]),
+                         flt_start_t=flt_start_t, flt_end_t=flt_end_t,
+                         flt_acc=np.array([period_yearfraction(p, flt_dc) for p in flt_periods]),
+                         index_acc=np.array([period_yearfraction(p, index_dc) for p in flt_periods]),
+                         unique_t=unique_t, i_fix_pay=inv[:n_fix], i_flt_start=inv[n_fix:n_fix + n_flt],
+                         i_flt_end=inv[n_fix + n_flt:])
+
+
+def par_rate_unstacked(valdate: dt.datetime, disc_curve, fwd_curve, expiry: str, tenor: str,
+                       cdr_ccy: str, fix_freq: str, fix_dc: str, flt_freq: str, flt_dc: str, index_dc: str,
+                       bdc: BDC=BDC.MF, spot_lag: int=0, stub: str="short_front", calendar: Calendar=None) -> float:
+    """ Par rate calculation without stacking """
+    cal = calendar or make_calendar(cdr_ccy)
+    fix_dc = to_daycount(fix_dc)
+    flt_dc = to_daycount(flt_dc)
+    index_dc = to_daycount(index_dc) if index_dc is not None else flt_dc
+
+    start, end = swap_unadjusted_dates(valdate, expiry, tenor, cal, spot_lag)
+    fix_periods = cal.make_periods(start, end, fix_freq, convention=bdc, stub=stub)
+    flt_periods = cal.make_periods(start, end, flt_freq, convention=bdc, stub=stub)
+
+    fix_annuity = annuity(disc_curve, fix_periods, fix_dc)
+    float_pv = float_leg_pv(disc_curve, fwd_curve, flt_periods, flt_dc, index_dc)
+    return float_pv / fix_annuity
+
+
+def par_rates_stacked(disc_stack, fwd_stack, sched: FloatSchedule) -> np.ndarray:
+    """ Par rates on a pre-built FloatSchedule for every curve of the stacks """
+    pf = fwd_stack.discount_float(sched.unique_t)  # (n_curves, n_times)
+    ps = pf if disc_stack is fwd_stack else disc_stack.discount_float(sched.unique_t)
+    fwds = (pf[:, sched.i_flt_start] / pf[:, sched.i_flt_end] - 1.0) / sched.index_acc
+    float_pv = (ps[:, sched.i_flt_end] * fwds) @ sched.flt_acc
+    fix_annuity = ps[:, sched.i_fix_pay] @ sched.fix_acc
+    return float_pv / fix_annuity
 
 
 if __name__ == "__main__":

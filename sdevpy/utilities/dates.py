@@ -32,6 +32,14 @@ def advance(date: dt.datetime, tenor_str: str) -> dt.datetime:
     return date + period(tenor_str)
 
 
+def to_datetime(date: dt.date|dt.datetime) -> dt.datetime:
+    """ Convert date to datetime """
+    if isiterable(date):
+        return [dt.datetime.combine(d, dt.time.min) for d in date]
+    else:
+        return dt.datetime.combine(date, dt.time.min)
+
+
 def to_oadate(date: dt.datetime) -> int:
     """ Convert datetime to OA date (Excel) """
     if isiterable(date):

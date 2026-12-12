@@ -2,6 +2,7 @@ import datetime as dt
 import numpy as np
 import pytest
 from sdevpy.utilities import daycounts as dc
+from sdevpy.utilities.calendars import Period
 
 
 def test_yearfraction_act360():
@@ -202,3 +203,19 @@ def test_to_daycount_unknown_raises():
 @pytest.mark.xfail(strict=True, reason="to_daycount removes spaces, so the 'ACT/ACT ICMA' key can never match")
 def test_to_daycount_actact_icma():
     assert dc.to_daycount("ACT/ACT ICMA") is dc.DayCount.ACTACT_ICMA
+
+
+# Unadjusted 15-Jan -> 15-Feb, adjusted end rolled to Mon 16-Feb
+_PERIOD = Period(dt.date(2026, 1, 15), dt.date(2026, 2, 15), dt.date(2026, 1, 15), dt.date(2026, 2, 16))
+
+
+@pytest.mark.parametrize("convention, expected", [
+    (dc.DayCount.D30_360, 30 / 360),
+    (dc.DayCount.D30E_360, 30 / 360),
+    (dc.DayCount.D30_360_EOM, 30 / 360),
+    (dc.DayCount.ACT360, 32 / 360),
+    (dc.DayCount.ACT365F, 32 / 365),
+])
+def test_period_yearfraction(convention, expected):
+    """ 30/360 family accrues on unadjusted dates, ACT family on adjusted dates """
+    assert dc.period_yearfraction(_PERIOD, convention) == pytest.approx(expected, abs=1e-15)
