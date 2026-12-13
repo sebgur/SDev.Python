@@ -1,5 +1,7 @@
 import datetime as dt
+import numpy as np
 import pytest
+import sdevpy.utilities.calendars as cdr
 from sdevpy.utilities.calendars import (BDC, Calendar, Period, is_eom, to_eom, is_last_business_day_of_month,
                                         third_wednesday, next_imm_date, prev_imm_date, make_calendar, make_schedule,
                                         to_datetime, list_mcal_calendars)
@@ -253,3 +255,11 @@ def test_make_schedule_helper():
 def test_to_datetime():
     assert to_datetime(d(2024, 1, 15)) == dt.datetime(2024, 1, 15)
     assert to_datetime([d(2024, 1, 15), d(2024, 2, 1)]) == [dt.datetime(2024, 1, 15), dt.datetime(2024, 2, 1)]
+
+
+@pytest.mark.parametrize("name", ["USGOV", "EUR", "USD,GBP"])
+def test_holidays_array_matches_is_business_day(name):
+    cal = cdr.make_calendar(name)
+    days = np.arange('2000-01-01', '2031-01-01', dtype='datetime64[D]')
+    expected = [cal.is_business_day(d.astype(dt.date)) for d in days]
+    np.testing.assert_array_equal(np.is_busday(days, holidays=cal.holidays_array()), expected)

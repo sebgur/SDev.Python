@@ -6,6 +6,9 @@ from sdevpy.utilities.calendars import BDC, Calendar
 from sdevpy.utilities import schedules as sch
 from sdevpy.utilities import timegrids
 from sdevpy.rates import swaps
+from sdevpy.calibration.rates.curvestack import CurveStack
+from sdevpy.calibration.rates.yieldcurve import InterpolatedYieldCurve
+
 
 VALDATE = dt.datetime(2026, 10, 23)
 SOFR = sch.LegConvention('1Y', DayCount.ACT360, 'USD', pay_lag=2)
@@ -134,3 +137,50 @@ def test_float_schedule_spot_starting_empty_expiry():
     s = swaps.float_schedule(VALDATE, '', '5Y', 'unused', '1Y', '30/360', '6M', 'ACT/360', calendar=WE_CAL)
     s0 = swaps.float_schedule(VALDATE, '0D', '5Y', 'unused', '1Y', '30/360', '6M', 'ACT/360', calendar=WE_CAL)
     assert np.array_equal(s.unique_t, s0.unique_t)
+
+
+SOFR_ARGS = dict(cdr_ccy='USGOV', fix_freq='1Y', fix_dc='ACT/360', flt_freq='1Y', flt_dc='ACT/360', spot_lag=2)
+EURIBOR_ARGS = dict(cdr_ccy='EUR', fix_freq='1Y', fix_dc='30/360', flt_freq='6M', flt_dc='ACT/360', spot_lag=2)
+# Two years of calendar days: weekends, holidays, month ends and 29-Feb-2028 valdates
+SCHED_DATES = [dt.datetime(2027, 1, 1) + dt.timedelta(days=i) for i in range(730)]
+
+
+@pytest.mark.parametrize("args, expiry, tenor", [(SOFR_ARGS, '', '5Y'), (SOFR_ARGS, '1Y', '1Y'),
+                                                 (EURIBOR_ARGS, '2Y', '10Y'), (EURIBOR_ARGS, '', '3Y')])
+def test_float_schedules_match_float_schedule(args, expiry, tenor):
+    s = swaps.float_schedules(SCHED_DATES, expiry, tenor, **args)
+    for k, d in enumerate(SCHED_DATES):
+        r = swaps.float_schedule(d, expiry, tenor, **args)
+        np.testing.assert_array_equal(s.t[k, s.i_fix_pay], r.fix_pay_t)
+        np.testing.assert_array_equal(s.t[k, s.i_flt_start], r.flt_start_t)
+        np.testing.assert_array_equal(s.t[k, s.i_flt_end], r.flt_end_t)
+        for got, ref in ((s.fix_acc, r.fix_acc), (s.flt_acc, r.flt_acc), (s.index_acc, r.index_acc)):
+            np.testing.assert_allclose(got[k], ref, rtol=0, atol=1e-15)
+
+
+@pytest.mark.parametrize("tenor, fix_freq, flt_freq", [('18M', '1Y', '1Y'), ('5Y', '3M', '6M'), ('5Y', '1Y', '1W')])
+def test_float_schedules_irregular_raise(tenor, fix_freq, flt_freq):
+    args = {**SOFR_ARGS, 'fix_freq': fix_freq, 'flt_freq': flt_freq}
+    with pytest.raises(NotImplementedError):
+        swaps.float_schedules(SCHED_DATES[:2], '', tenor, **args)
+
+
+def _sloped_curve(valdate, shift):
+    curve = InterpolatedYieldCurve(valdate=valdate, interp_var='zerorate', interp_type='cubicspline')
+    dates = [valdate + dt.timedelta(days=round(365 * y)) for y in (0.25, 1, 2, 5, 10, 30)]
+    t = timegrids.model_time(valdate, dates)
+    curve.set_data(dates, np.exp(-(0.03 + 0.01 * (1 - np.exp(-t / 5)) + shift) * t))
+    return curve
+
+
+def test_par_rates_vectorized_match_unstacked():
+    """ Each date on its own exact schedule, single and dual curve """
+    valdates = SCHED_DATES[::37]
+    fwd = [_sloped_curve(d, 0.0001 * k) for k, d in enumerate(valdates)]
+    disc = [_sloped_curve(d, -0.002) for d in valdates]
+    for disc_curves in (fwd, disc):
+        rates = swaps.par_rates_vectorized(CurveStack(disc_curves), CurveStack(fwd),
+                                           swaps.float_schedules(valdates, '2Y', '5Y', **EURIBOR_ARGS))
+        ref = [swaps.par_rate_unstacked(d, cd, cf, '2Y', '5Y', **EURIBOR_ARGS)
+               for d, cd, cf in zip(valdates, disc_curves, fwd, strict=True)]
+        np.testing.assert_allclose(rates, ref, rtol=0, atol=1e-14)

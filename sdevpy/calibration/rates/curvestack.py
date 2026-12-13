@@ -46,15 +46,28 @@ class CurveStack:
         width = max(self._x_max, t.max()) - lo + 1.0
         offsets = (np.arange(n_curves) * width)[:, None]
         flat = (self._breaks_fill - lo + offsets).ravel()
-        pos = np.searchsorted(flat, (t[None, :] - lo + offsets).ravel(), side='right').reshape(n_curves, -1)
+        # pos = np.searchsorted(flat, (t[None, :] - lo + offsets).ravel(), side='right').reshape(n_curves, -1)
+        pos = np.searchsorted(flat, (t - lo + offsets).ravel(), side='right').reshape(n_curves, -1)
         idx = pos - (np.arange(n_curves) * n_breaks)[:, None] - 1
         return np.clip(idx, 0, (self.n_intervals - 1)[:, None])
 
+    def _times(self, t) -> np.ndarray:
+        """ Times as (1, n_times), shared by all curves, or (n_curves, n_times), one row per curve """
+        t = np.asarray(t, dtype=float)
+        if t.ndim <= 1:
+            return np.atleast_1d(t)[None, :]
+        if t.ndim != 2 or t.shape[0] not in (1, self.breaks.shape[0]):
+            raise ValueError(f"Per-curve times must have shape ({self.breaks.shape[0]}, n_times), got {t.shape}")
+        return t
+
     def interp_value(self, t) -> np.ndarray:
-        """ Interpolated variable for every curve at times t: (n_curves, n_times) """
-        t = np.atleast_1d(np.asarray(t, dtype=float))
-        t_row = t[None, :]
-        idx = self._interval(t)
+        """ Interpolated variable for every curve at times t: (n_curves, n_times). t is either shared by all
+            curves, (n_times,), or given per curve, (n_curves, n_times) """
+        t_row = self._times(t)
+        idx = self._interval(t_row)
+        # t = np.atleast_1d(np.asarray(t, dtype=float))
+        # t_row = t[None, :]
+        # idx = self._interval(t)
         rows = np.arange(self.breaks.shape[0])[:, None]
         dx = t_row - self.breaks[rows, idx]
         y = np.zeros_like(dx)
@@ -75,9 +88,12 @@ class CurveStack:
         return y
 
     def discount_float(self, t) -> np.ndarray:
-        """ Discount factors for every curve at times t (years from each curve's valdate): (n_curves, n_times) """
-        t = np.atleast_1d(np.asarray(t, dtype=float))
-        y = self.interp_value(t)
+        """ Discount factors for every curve at times t (years from each curve's valdate): (n_curves, n_times).
+            t is either shared by all curves, (n_times,), or given per curve, (n_curves, n_times) """
+        t_row = self._times(t)
+        y = self.interp_value(t_row)
+        # t = np.atleast_1d(np.asarray(t, dtype=float))
+        # y = self.interp_value(t)
         var = self.var[:, None]
         return np.select([var == YieldCurveVariable.ZERORATE.value, var == YieldCurveVariable.DISCOUNT.value],
-                         [np.exp(-y * t[None, :]), y], default=np.exp(y))
+                         [np.exp(-y * t_row), y], default=np.exp(y))

@@ -23,9 +23,11 @@ the examples.
 - `test_swaps.py`: `swap_unadjusted_dates`, `float_schedule` (structure, accruals, BDC, empty expiry).
 - `test_curvestack.py` (new): stack vs each curve's `discount_float`, all schemes, mixed/padded stacks, NaN pins.
 - `test_interpolation.py`: step `pieces()`, `NotImplementedError` cases.
-- Still to do: `par_rates_stacked`, `par_rate_unstacked`, `swap_series` (fake `calib_repo` with
-  `get_available_curves`, real convention repo). Stacked = unstacked exactly on `dates[0]`, within tolerance later
-  (schedule built once on `dates[0]` and reused: weekend/holiday rolls shift on later dates).
+- `test_calendars.py`: `holidays_array` vs `is_business_day`. `test_curvestack.py`: per-curve times (2-D).
+- `test_swaps.py`: `float_schedules` vs `float_schedule` (730 calendar days, SOFR/EURIBOR), irregular raise,
+  `par_rates_vectorized` vs `par_rate_unstacked` (single and dual curve).
+- Still to do (deferred by user): pytest tests for `swap_series` (fake `calib_repo` with `get_available_curves`,
+  real convention repo), `par_rates_stacked` / `par_rate_unstacked` directly, `to_daycount` DayCount pass-through.
 
 ## Benchmark (`__main__` of swaptimeseries.py)
 - Toy history: `examples/calibration/ex_toycurvedata.py` writes 5003 USD.SOFR.1D curves (USGOV business days
@@ -38,11 +40,14 @@ the examples.
   RMS 0.03-0.21bp, mean bias -0.02 to -0.12bp, |diff| > 0.1bp on ~45% of days for 1Y/2Y. First date and live row
   exact. Cause: the `dates[0]` (Monday) schedule always has a 2-day spot; Thu/Fri spot is 4 days, and
   weekend/holiday rolls differ.
-- Next idea (step 5): exact schedules for all dates at once with `np.busday_offset` (holidays array,
-  `roll='modifiedfollowing'`): exact rates at near-cached speed.
+- Done: `swap_series(float_cache=...)` in {'exact', 'shifted' (default), 'vectorized'}; legacy
+  `use_float_cache` True/False = 'shifted'/'exact'. Vectorized = `Calendar.holidays_array()`, 2-D `CurveStack`
+  times, `swaps.float_schedules` / `par_rates_vectorized` (Y/M regular swaps only, else NotImplementedError).
+- Three-way benchmark (Mac): exact 6.3s (126us/rate), shifted 0.052s (1.05us), vectorized 0.105s (2.1us, 61x).
+  Vectorized vs exact: max 6e-13bp, every series and date. Open: make 'vectorized' the default.
 
 ## Things to keep in mind (not blockers)
-- **Cached schedule approximation**: see Benchmark: up to ~1bp on short swaps over 20Y.
+- **'shifted' approximation**: see Benchmark: up to ~1bp on short swaps over 20Y; 'vectorized' is exact.
 - **Pay lag ignored**: `FloatSchedule` pays on the adjusted accrual end; SOFR swaps pay T+2 (`pay_lag=2`).
   Small bias vs the true par rate (fraction of a bp). Add the pay lag if exact parity with
   `make_spot_swap_scheduler` is wanted.
@@ -50,6 +55,4 @@ the examples.
   (`fixed_leg.bdc`) for both legs. Fine for all swaps in `conventions.json` (legs share a calendar).
 - **Single curve**: `swap_series` uses the float index curve for both discounting and projection;
   dual-curve is a later step.
-- Leftover debug `print(series_id)` in `swap_series` (line 50).
-- Pre-existing ruff E731 in `swaps.py` `__main__` (lambda `df_proj`).
 - Where `Interpolation.value` raises (no extrapolation allowed), `CurveStack` returns NaN instead (pinned in tests).

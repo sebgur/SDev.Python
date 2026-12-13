@@ -1,5 +1,6 @@
 import datetime as dt
 from datetime import timedelta
+import numpy as np
 from enum import Enum
 from collections import namedtuple
 import pandas_market_calendars as mcal
@@ -35,6 +36,11 @@ class Calendar:
 
     def is_business_day(self, d):
         return not self.is_weekend(d) and not self.is_holiday(d)
+
+    def holidays_array(self) -> np.ndarray:
+        """ Holidays as sorted datetime64[D], for numpy business-day functions (np.busday_offset, np.is_busday).
+            Weekends are numpy's default weekmask (Mon-Fri), as in is_weekend """
+        return np.array(sorted(self._holidays), dtype='datetime64[D]')
 
     def adjust(self, d: dt.date, convention: BDC):
         if convention == BDC.U:

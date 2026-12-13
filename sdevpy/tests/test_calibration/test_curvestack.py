@@ -105,3 +105,28 @@ def test_times_are_relative_to_each_valdate():
     curves = [make_curve('zerorate', 'cubicspline'), make_curve('zerorate', 'cubicspline', valdate=later)]
     got = CurveStack(curves).discount_float(np.linspace(0.0, 30.0, 61))
     np.testing.assert_allclose(got[0], got[1], rtol=0, atol=1e-15)
+
+
+def test_per_curve_times_match_each_curve():
+    """ (n_curves, n_times): each row evaluated on its own times, mixed schemes and pillar counts """
+    curves = [make_curve(v, s, shift=0.001 * i) for i, (v, s) in enumerate(SCHEMES)]
+    curves += [make_curve('zerorate', 'linear', n_pillars=3), make_curve('logdiscount', 'linear', n_pillars=2)]
+    rng = np.random.default_rng(0)
+    t = np.sort(rng.choice(T, size=(len(curves), 40)), axis=1)
+    got = CurveStack(curves).discount_float(t)
+    assert got.shape == t.shape
+    for row, curve in enumerate(curves):
+        np.testing.assert_allclose(got[row], reference(curve, t[row]), rtol=0, atol=1e-13, equal_nan=True)
+
+
+def test_per_curve_times_equal_shared_when_rows_equal():
+    curves = [make_curve('zerorate', 'cubicspline'), make_curve('logdiscount', 'pchip')]
+    stack = CurveStack(curves)
+    t = np.linspace(0.0, 35.0, 50)
+    np.testing.assert_array_equal(stack.discount_float(np.tile(t, (2, 1))), stack.discount_float(t))
+
+
+def test_per_curve_times_wrong_shape_raises():
+    stack = CurveStack([make_curve('zerorate', 'linear'), make_curve('zerorate', 'pchip')])
+    with pytest.raises(ValueError, match="Per-curve times"):
+        stack.discount_float(np.zeros((3, 4)))
