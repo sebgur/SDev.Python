@@ -112,8 +112,8 @@ def test_float_schedule_structure():
 
 def test_float_schedule_accruals():
     s = _sched()
-    # 30/360 annual on unadjusted roll dates: exactly 1, even where adjusted dates move
-    assert np.allclose(s.fix_acc, 1.0, rtol=0, atol=1e-15)
+    # 30/360 annual on adjusted roll dates: Sat 23-Oct-27 and Sat 23-Oct-32 roll to Mon 25-Oct (MF)
+    assert np.allclose(s.fix_acc, np.array([358, 360, 360, 360, 362]) / 360, rtol=0, atol=1e-15)
     # ACT/360 vs model time ACT/365
     assert np.allclose(s.flt_acc, (s.flt_end_t - s.flt_start_t) * 365 / 360, rtol=0, atol=1e-12)
     # Index daycount defaults to the float daycount, and can be overridden

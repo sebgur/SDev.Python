@@ -206,13 +206,15 @@ def test_to_daycount_actact_icma():
 _PERIOD = Period(dt.date(2026, 1, 15), dt.date(2026, 2, 15), dt.date(2026, 1, 15), dt.date(2026, 2, 16))
 
 
-@pytest.mark.parametrize("convention, expected", [
-    (dc.DayCount.D30_360, 30 / 360),
-    (dc.DayCount.D30E_360, 30 / 360),
-    (dc.DayCount.D30_360_EOM, 30 / 360),
-    (dc.DayCount.ACT360, 32 / 360),
-    (dc.DayCount.ACT365F, 32 / 365),
+@pytest.mark.parametrize("convention, expected, expected_unadj", [
+    (dc.DayCount.D30_360, 31 / 360, 30 / 360),
+    (dc.DayCount.D30E_360, 31 / 360, 30 / 360),
+    (dc.DayCount.D30_360_EOM, 31 / 360, 30 / 360),
+    (dc.DayCount.ACT360, 32 / 360, 31 / 360),
+    (dc.DayCount.ACT365F, 32 / 365, 31 / 365),
 ])
-def test_period_yearfraction(convention, expected):
-    """ 30/360 family accrues on unadjusted dates, ACT family on adjusted dates """
+def test_period_yearfraction(convention, expected, expected_unadj):
+    """ Adjusted accrual dates by default, unadjusted with adjust_accrual=False """
     assert dc.period_yearfraction(_PERIOD, convention) == pytest.approx(expected, abs=1e-15)
+    unadj = dc.period_yearfraction(_PERIOD, convention, adjust_accrual=False)
+    assert unadj == pytest.approx(expected_unadj, abs=1e-15)

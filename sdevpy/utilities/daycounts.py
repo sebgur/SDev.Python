@@ -169,11 +169,8 @@ def _is_last_of_feb(d: dt.date) -> bool:
     return d.month == 2 and (d + dt.timedelta(days=1)).month == 3
 
 
-_USE_UNADJUSTED = {DayCount.D30_360, DayCount.D30E_360, DayCount.D30_360_EOM}
-
-
-def period_yearfraction(period: Period, daycount: DayCount) -> float:
-    """ yearfraction for a period """
-    if daycount in _USE_UNADJUSTED:
-        return yearfraction(period.unadj_start, period.unadj_end, daycount)
-    return yearfraction(period.adj_start, period.adj_end, daycount)
+def period_yearfraction(period: Period, daycount: DayCount, adjust_accrual: bool=True) -> float:
+    """ yearfraction for a period, on adjusted or unadjusted accrual dates """
+    if adjust_accrual:
+        return yearfraction(period.adj_start, period.adj_end, daycount)
+    return yearfraction(period.unadj_start, period.unadj_end, daycount)

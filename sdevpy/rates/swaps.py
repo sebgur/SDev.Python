@@ -141,7 +141,6 @@ def par_rates_stacked(disc_stack, fwd_stack, sched: FloatSchedule) -> np.ndarray
 
 ######################## More vectorized version ######################################################################
 _BDC_ROLL = {BDC.F: 'forward', BDC.MF: 'modifiedfollowing', BDC.P: 'backward', BDC.MP: 'modifiedpreceding'}
-_UNADJUSTED_DCS = (DayCount.D30_360, DayCount.D30E_360, DayCount.D30_360_EOM)
 
 
 @dataclass(frozen=True)
@@ -231,7 +230,8 @@ def float_schedules(valdates: list[dt.datetime], expiry: str, tenor: str, cdr_cc
     fix_cols = flt_cols[::n_fix // n_flt]
 
     def accruals(cols, daycount):
-        d = (unadj if daycount in _UNADJUSTED_DCS else adj)[:, cols]
+        d = adj[:, cols]
+        # d = (unadj if daycount in _UNADJUSTED_DCS else adj)[:, cols]
         return _yearfractions(d[:, :-1], d[:, 1:], daycount)
 
     return FloatSchedules(t=(adj - val[:, None]).astype(float) / 365.0, fix_acc=accruals(fix_cols, fix_dc),
