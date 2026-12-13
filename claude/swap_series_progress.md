@@ -1,6 +1,6 @@
 # swap_series — progress notes
 
-Last updated: 2026-12-12. Work is step-by-step: Claude proposes code, user types it in.
+Last updated: 2026-12-13. Work is step-by-step: Claude proposes code, user types it in.
 
 ## Goal
 Run `swap_series` (`sdevpy/timeseries/swaptimeseries.py`) on real examples: a curve history, then a case with
@@ -27,10 +27,22 @@ the examples.
   `get_available_curves`, real convention repo). Stacked = unstacked exactly on `dates[0]`, within tolerance later
   (schedule built once on `dates[0]` and reused: weekend/holiday rolls shift on later dates).
 
+## Benchmark (`__main__` of swaptimeseries.py)
+- Toy history: `examples/calibration/ex_toycurvedata.py` writes 5003 USD.SOFR.1D curves (USGOV business days
+  19-Dec-2005 .. 19-Dec-2025, Nelson-Siegel with OU factors, seed 42, 18 pillars, zerorate linear) under
+  `Path.home() / "sdevpy" / "timeseries"`. Live: Mon 22-Dec-2025 11:00 NY, 19-Dec EOD re-dated +3bp.
+- 10 SOFR series (spot 1Y/2Y/5Y/10Y/30Y, fwd 1Yx1Y/2Yx3Y/5Yx5Y/10Yx10Y/10Yx20Y) x 5004 dates = 50040 rates.
+- Timings (Mac): cold load 0.32s, CurveStack 16ms, cached 0.053s (1.0us/rate), exact 6.3s (126us/rate): 121x.
+  Exact path cost is the pure-Python schedule build per date and series.
+- Accuracy cached vs exact: max |diff| 0.98bp (1Y), 0.89 (2Y), 0.86 (1Yx1Y), 0.43 (5Y), 0.15 (30Y), 0.02 (10Yx20Y);
+  RMS 0.03-0.21bp, mean bias -0.02 to -0.12bp, |diff| > 0.1bp on ~45% of days for 1Y/2Y. First date and live row
+  exact. Cause: the `dates[0]` (Monday) schedule always has a 2-day spot; Thu/Fri spot is 4 days, and
+  weekend/holiday rolls differ.
+- Next idea (step 5): exact schedules for all dates at once with `np.busday_offset` (holidays array,
+  `roll='modifiedfollowing'`): exact rates at near-cached speed.
+
 ## Things to keep in mind (not blockers)
-- **Cached schedule approximation**: `par_rates_stacked` reuses the `dates[0]` schedule shifted to each date, so
-  weekend/month-end rolls differ from the true swap. Fake sloped curves 15-22 Dec 2025: exact on `dates[0]`, up to
-  0.29bp later (EURIBOR 6M 2Yx10Y). Option: rebuild the schedule when the roll pattern changes.
+- **Cached schedule approximation**: see Benchmark: up to ~1bp on short swaps over 20Y.
 - **Pay lag ignored**: `FloatSchedule` pays on the adjusted accrual end; SOFR swaps pay T+2 (`pay_lag=2`).
   Small bias vs the true par rate (fraction of a bp). Add the pay lag if exact parity with
   `make_spot_swap_scheduler` is wanted.
