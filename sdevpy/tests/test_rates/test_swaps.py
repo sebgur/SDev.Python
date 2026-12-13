@@ -184,3 +184,31 @@ def test_par_rates_vectorized_match_unstacked():
         ref = [swaps.par_rate_unstacked(d, cd, cf, '2Y', '5Y', **EURIBOR_ARGS)
                for d, cd, cf in zip(valdates, disc_curves, fwd, strict=True)]
         np.testing.assert_allclose(rates, ref, rtol=0, atol=1e-14)
+
+
+def test_float_schedules_30e_360_fixed_leg():
+    args = {**EURIBOR_ARGS, 'fix_dc': '30E/360'}
+    s = swaps.float_schedules(SCHED_DATES, '', '5Y', **args)
+    for k, d in enumerate(SCHED_DATES):
+        np.testing.assert_allclose(s.fix_acc[k], swaps.float_schedule(d, '', '5Y', **args).fix_acc, rtol=0, atol=1e-15)
+
+
+@pytest.mark.parametrize("fix_dc", ['ACT/ACT ISDA', '30/360 EOM'])
+def test_float_schedules_unsupported_daycount_raise(fix_dc):
+    with pytest.raises(NotImplementedError, match="Vectorized yearfraction"):
+        swaps.float_schedules(SCHED_DATES[:2], '', '5Y', **{**EURIBOR_ARGS, 'fix_dc': fix_dc})
+
+
+def test_par_rates_stacked_match_unstacked():
+    """ Curves on the schedule's valdate: stacked = unstacked curve by curve, single and dual curve """
+    valdate = dt.datetime(2027, 3, 31)
+    fwd = [_sloped_curve(valdate, 0.0005 * k) for k in range(6)]
+    disc = [_sloped_curve(valdate, -0.002 + 0.0003 * k) for k in range(6)]
+    sched = swaps.float_schedule(valdate, '2Y', '5Y', **EURIBOR_ARGS)
+    fwd_stack = CurveStack(fwd)
+    for disc_curves, disc_stack in ((fwd, fwd_stack), (disc, CurveStack(disc))):
+        rates = swaps.par_rates_stacked(disc_stack, fwd_stack, sched)
+        ref = [swaps.par_rate_unstacked(valdate, cd, cf, '2Y', '5Y', **EURIBOR_ARGS)
+               for cd, cf in zip(disc_curves, fwd, strict=True)]
+        assert rates.shape == (6,)
+        np.testing.assert_allclose(rates, ref, rtol=0, atol=1e-14)

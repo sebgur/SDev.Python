@@ -7,6 +7,11 @@ from sdevpy.utilities.daycounts import DayCount
 from sdevpy.utilities.schedules import LegConvention, SwapConvention
 
 
+# Discount curve by currency: RFR (overnight index) curve, i.e. cash collateral in the swap currency
+RFR_CURVES = {'USD': 'USD.SOFR.1D', 'EUR': 'EUR.ESTR.1D', 'GBP': 'GBP.SONIA.1D', 'JPY': 'JPY.TONA.1D',
+              'CHF': 'CHF.SARON.1D'}
+
+
 class IndexKind(Enum):
     OVERNIGHT = "overnight"  # e.g. SOFR, ESTR, SONIA: compounded/averaged over the accrual period
     TERM = "term"  # e.g. EURIBOR: fixed once per period

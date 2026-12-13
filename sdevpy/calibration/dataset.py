@@ -3,6 +3,7 @@ import logging
 import datetime as dt
 from collections.abc import Callable, Hashable
 from sdevpy.conventions import fxconventions
+from sdevpy.conventions.rateconventions import RFR_CURVES
 from sdevpy.calibration.source import CalibrationDataSource
 from sdevpy.calibration.rates.yieldcurve import YieldCurve
 from sdevpy.calibration.eq.eqforward import EqForwardCurve
@@ -16,7 +17,7 @@ log = logging.getLogger(__name__)
 
 
 name_model_map = {'ABC': 'BiExp', 'KLM': 'VSVI', 'XYZ': 'Matrix'}
-RFR_CURVES = {fxconventions.USD: 'USD.SOFR.1D'}
+# RFR_CURVES = {fxconventions.USD: 'USD.SOFR.1D'}
 
 
 class CalibrationDataSet:

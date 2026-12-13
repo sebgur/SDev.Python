@@ -26,8 +26,10 @@ the examples.
 - `test_calendars.py`: `holidays_array` vs `is_business_day`. `test_curvestack.py`: per-curve times (2-D).
 - `test_swaps.py`: `float_schedules` vs `float_schedule` (730 calendar days, SOFR/EURIBOR), irregular raise,
   `par_rates_vectorized` vs `par_rate_unstacked` (single and dual curve).
-- Still to do (deferred by user): pytest tests for `swap_series` (fake `calib_repo` with `get_available_curves`,
-  real convention repo), `par_rates_stacked` / `par_rate_unstacked` directly, `to_daycount` DayCount pass-through.
+- `test_timeseries.py`: `swap_series` on a fake calib repo (modes, dual curve, override, keep_missing, fallback,
+  live row/end dates/errors); `test_swaps.py`: `par_rates_stacked`, 30E/360 and unsupported daycounts in
+  `float_schedules`. swaptimeseries.py and swaps.py now 100% covered.
+- Still open: `to_daycount` DayCount pass-through test.
 
 ## Benchmark (`__main__` of swaptimeseries.py)
 - Toy history: `examples/calibration/ex_toycurvedata.py` writes 5003 USD.SOFR.1D curves (USGOV business days
@@ -42,10 +44,24 @@ the examples.
   weekend/holiday rolls differ.
 - Done: `swap_series(float_cache=...)` in {'exact', 'shifted', 'vectorized', 'vectorized_or_shifted' (default:
   vectorized, per-series fallback to shifted on NotImplementedError from `float_schedules`)}; legacy
-  `use_float_cache` True/False = 'shifted'/'exact'. Vectorized = `Calendar.holidays_array()`, 2-D `CurveStack`
+  `use_float_cache` removed. Vectorized = `Calendar.holidays_array()`, 2-D `CurveStack`
   times, `swaps.float_schedules` / `par_rates_vectorized` (Y/M regular swaps only, else NotImplementedError).
 - Three-way benchmark (Mac): exact 6.3s (126us/rate), shifted 0.052s (1.05us), vectorized 0.105s (2.1us, 61x).
   Vectorized vs exact: max 6e-13bp, every series and date. vectorized_or_shifted 0.103s (same as vectorized).
+
+## Dual curve (done)
+- `RFR_CURVES` (rateconventions.py: USD SOFR, EUR ESTR, GBP SONIA, JPY TONA, CHF SARON), used by dataset.py and
+  `_discount_curve_id(conv_id, conv, disc_curves)`: `disc_curves` override, else RFR curve of the currency, else
+  the float index curve.
+- `swap_series`: curves loaded and stacked once per (discount, projection) pair, on dates where both exist
+  (single curve: same list/stack for both roles). `live_curves` must hold every discount and projection curve;
+  the ValueError lists the missing ones.
+- Toy data: `generate_toy_curve_pair` writes EUR.ESTR.1D and EUR.EURIBOR.6M (5122 TARGET days each, seed 7);
+  EURIBOR = ESTR + OU basis (x0 15bp, mean 25bp, kappa 0.5, vol 20bp) x term shape 0.8 + 0.4(1 - exp(-t/3)).
+- `__main__` test_id 'dual_curve': 5 EURIBOR 6M (ESTR-discounted) + 5 ESTR swaps x 5123 dates, live row.
+  Mac: exact 10.0s (196us/rate), shifted 0.133s (2.6us, max err 2.24bp on EURIBOR 2Y), vectorized and
+  vectorized_or_shifted 0.205s (4.0us, 49x, max err 1e-12bp). ESTR vs EURIBOR discounting of EURIBOR swaps:
+  mean -0.15..+0.16bp, max 1.4bp (30Y). EURIBOR - ESTR par basis mean 25-32bp.
 
 ## Things to keep in mind (not blockers)
 - **'shifted' approximation**: see Benchmark: up to ~1bp on short swaps over 20Y; 'vectorized' is exact.
@@ -54,6 +70,6 @@ the examples.
   `make_spot_swap_scheduler` is wanted.
 - **Single calendar**: spot date and both legs use `conv.spot_calendar or fixed_leg.calendar`, one BDC
   (`fixed_leg.bdc`) for both legs. Fine for all swaps in `conventions.json` (legs share a calendar).
-- **Single curve**: `swap_series` uses the float index curve for both discounting and projection;
-  dual-curve is a later step.
+- **Discounting default**: a series in a `RFR_CURVES` currency is discounted on the RFR curve (cash CSA) even
+  when projected on an IBOR curve: its dates are those where both curves exist. Override with `disc_curves`.
 - Where `Interpolation.value` raises (no extrapolation allowed), `CurveStack` returns NaN instead (pinned in tests).

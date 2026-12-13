@@ -233,7 +233,7 @@ class TestXccyCurve:
 
     def test_unknown_rfr_currency_raises(self):
         with pytest.raises(ValueError):
-            self._calib().get_rfrcurve('JPY')
+            self._calib().get_rfrcurve('NZD')
 
 
 def test_get_fxforwardcurve():
