@@ -18,15 +18,12 @@ def swap_series_id(conv_id: str, expiry: str, tenor: str) -> str:
     return series_id
 
 
-FLOAT_CACHE_MODES = ('exact', 'shifted', 'vectorized')
+FLOAT_CACHE_MODES = ('exact', 'shifted', 'vectorized', 'vectorized_or_shifted')
 
 
 def _float_cache_mode(kwargs: dict) -> str:
-    """ float_cache kwarg, else legacy use_float_cache (True: 'shifted', False: 'exact'). Default 'shifted' """
-    if 'float_cache' in kwargs:
-        mode = kwargs['float_cache']
-    else:
-        mode = 'shifted' if kwargs.get('use_float_cache', True) else 'exact'
+    """ float_cache kwarg, default 'vectorized_or_shifted' """
+    mode = kwargs.get('float_cache', 'vectorized_or_shifted')
     if mode not in FLOAT_CACHE_MODES:
         raise ValueError(f"Unknown float_cache '{mode}', expected one of {FLOAT_CACHE_MODES}")
     return mode
@@ -42,11 +39,12 @@ def swap_series(calib_repo, conv_ids: list[str], expiries: list[str], tenors: li
                         session, the last row is replaced with the live implied quotes
             - float_cache: how swap schedules are built, one of
                 - 'exact': one schedule per date and series, priced curve by curve (slow reference)
-                - 'shifted' (default): one schedule per series on the first date, reused on every date, priced
-                  on all curves at once. Fast but approximate: weekday/holiday rolls of the first date
+                - 'shifted': one schedule per series on the first date, reused on every date, priced
+                             on all curves at once. Fast but approximate: weekday/holiday rolls of the first date
                 - 'vectorized': exact schedules for all dates at once, priced on all curves at once. Regular
-                  swaps only (Y/M tenors and frequencies)
-            - use_float_cache: legacy, True = 'shifted', False = 'exact'. Ignored if float_cache is given
+                                swaps only (Y/M tenors and frequencies), NotImplementedError otherwise
+                - 'vectorized_or_shifted' (default): 'vectorized', falling back to 'shifted' for the series
+                                                     whose swap cannot be vectorized
             - keep_missing: if True, keep dates where some series are missing (outer join), else only dates
                             common to all series (inner join)
             - live_curves: {curve_id: curve} calibrated on the live session, required when the end date is live.
@@ -92,13 +90,21 @@ def swap_series(calib_repo, conv_ids: list[str], expiries: list[str], tenors: li
         dates, curves, stack = curves_by_id[curve_id]
 
         # Calculate rates
-        if float_cache == 'shifted':
+        mode = float_cache
+        if mode in ('vectorized', 'vectorized_or_shifted'):
+            try:
+                scheds = swaps.float_schedules(dates, expiry, tenor, **sched_args)
+            except NotImplementedError:
+                if mode == 'vectorized':
+                    raise
+                mode = 'shifted'  # Swap structure not supported by the vectorized schedules
+            else:
+                rates = swaps.par_rates_vectorized(stack, stack, scheds)
+
+        if mode == 'shifted':
             sched = swaps.float_schedule(dates[0], expiry, tenor, **sched_args)
             rates = swaps.par_rates_stacked(stack, stack, sched)
-        elif float_cache == 'vectorized':
-            scheds = swaps.float_schedules(dates, expiry, tenor, **sched_args)
-            rates = swaps.par_rates_vectorized(stack, stack, scheds)
-        else:
+        elif mode == 'exact':
             rates = [swaps.par_rate_unstacked(date, curve, curve, expiry, tenor, **sched_args)
                      for date, curve in zip(dates, curves, strict=True)]
 
@@ -183,7 +189,7 @@ if __name__ == "__main__":
 
         t_load, available = best_time(lambda: calib_repo.get_available_curves([curve_id], start_date, live_date), 1)
         t_stack, _ = best_time(lambda: CurveStack([c[curve_id] for c in available.values()]), 5)
-        n_runs = {'shifted': 5, 'vectorized': 5, 'exact': 2}
+        n_runs = {'shifted': 5, 'vectorized': 5, 'vectorized_or_shifted': 5, 'exact': 2}
         results = {mode: best_time(lambda m=mode: run(m), n_runs[mode]) for mode in FLOAT_CACHE_MODES}
         df_exact = results['exact'][1]
 
@@ -192,18 +198,18 @@ if __name__ == "__main__":
         print(f"Load curves (cold, {len(available)} files): {t_load:.3f}s")
         print(f"Build CurveStack: {t_stack * 1e3:.1f}ms")
         for mode, (secs, _) in results.items():
-            print(f"float_cache={mode:10s}: {secs:.3f}s, {secs / n_points * 1e6:6.2f}us per par rate, "
+            print(f"float_cache={mode:21s}: {secs:.3f}s, {secs / n_points * 1e6:6.2f}us per par rate, "
                   f"{results['exact'][0] / secs:5.0f}x faster than exact")
 
         # Accuracy against the exact path (each date priced on its own schedule). Rates are in %, so x100 = bp
-        for mode in ('shifted', 'vectorized'):
+        for mode in ('shifted', 'vectorized', 'vectorized_or_shifted'):
             diff_bp = (results[mode][1].set_index('Date') - df_exact.set_index('Date')) * 100.0
             stats = pd.DataFrame({'max_abs_bp': diff_bp.abs().max(), 'date_of_max': diff_bp.abs().idxmax().dt.date,
                                   'rms_bp': np.sqrt((diff_bp**2).mean()), 'mean_bp': diff_bp.mean(),
                                   'pct_above_0.1bp': (diff_bp.abs() > 0.1).mean() * 100.0})
             stats.index = [c.split('^')[1] for c in stats.index]
             print(f"\nfloat_cache={mode} vs exact (bp)")
-            fmt = '{:.2e}' if mode == 'vectorized' else '{:.4f}'
+            fmt = '{:.4f}' if mode == 'shifted' else '{:.2e}'
             print(stats.to_string(float_format=fmt.format))
             print(f"First date max |diff|: {diff_bp.iloc[0].abs().max():.2e}bp, "
                   f"live row max |diff|: {diff_bp.iloc[-1].abs().max():.2e}bp")

@@ -40,11 +40,12 @@ the examples.
   RMS 0.03-0.21bp, mean bias -0.02 to -0.12bp, |diff| > 0.1bp on ~45% of days for 1Y/2Y. First date and live row
   exact. Cause: the `dates[0]` (Monday) schedule always has a 2-day spot; Thu/Fri spot is 4 days, and
   weekend/holiday rolls differ.
-- Done: `swap_series(float_cache=...)` in {'exact', 'shifted' (default), 'vectorized'}; legacy
+- Done: `swap_series(float_cache=...)` in {'exact', 'shifted', 'vectorized', 'vectorized_or_shifted' (default:
+  vectorized, per-series fallback to shifted on NotImplementedError from `float_schedules`)}; legacy
   `use_float_cache` True/False = 'shifted'/'exact'. Vectorized = `Calendar.holidays_array()`, 2-D `CurveStack`
   times, `swaps.float_schedules` / `par_rates_vectorized` (Y/M regular swaps only, else NotImplementedError).
 - Three-way benchmark (Mac): exact 6.3s (126us/rate), shifted 0.052s (1.05us), vectorized 0.105s (2.1us, 61x).
-  Vectorized vs exact: max 6e-13bp, every series and date. Open: make 'vectorized' the default.
+  Vectorized vs exact: max 6e-13bp, every series and date. vectorized_or_shifted 0.103s (same as vectorized).
 
 ## Things to keep in mind (not blockers)
 - **'shifted' approximation**: see Benchmark: up to ~1bp on short swaps over 20Y; 'vectorized' is exact.
