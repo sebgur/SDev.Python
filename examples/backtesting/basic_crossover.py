@@ -5,24 +5,13 @@ Strategy
     is above the long SMA, in cash otherwise. The long/short variant goes short instead
     of flat. Crossings of the short SMA above/below the long one are called golden/death
     crosses, a term mostly used for the 50/200-day pair.
-Timing
-    The signal is observed at today's close and the position is entered at that same
-    close (an idealized market-on-close fill). The position therefore earns from
-    tomorrow's return: Position[t] = Signal[t-1].
-Returns
-    Strategy return = Position * Market return + (1 - Position) * daily risk-free rate
-                      - |change in Position| * commission.
-    Cash earns the risk-free rate, so flat days have zero excess return. The benchmark is
-    buy-and-hold.
-Metrics
-    Sharpe ratios are computed on daily excess returns over the risk-free rate and
-    annualized by sqrt(252), which assumes i.i.d. returns (no autocorrelation).
+Timing, returns
+    See sdevpy.backtesting.engine: traded at the signal's close, held from the next day, cash
+    earns the risk-free rate, commission on traded notional. Benchmark is buy-and-hold.
 """
 from pathlib import Path
-import yfinance as yf
-import pandas as pd
-import numpy as np
 import matplotlib.pyplot as plt
+from sdevpy.backtesting import data, metrics, signals
 
 
 root_path = Path.home() / "sdevpy"
@@ -37,28 +26,12 @@ rf = 1.5 / 100  # Risk-free rate earned on cash
 yearly_trading_days = 252
 
 
-def annualized_sharpe(returns, rf_daily, yearly_trading_days=252):
-    excess = returns - rf_daily
-    return excess.mean() / excess.std() * np.sqrt(yearly_trading_days)
-
-
 # Set paths
 data_path = root_path / "timeseries" / "eqspot"
 data_path.mkdir(parents=True, exist_ok=True)
 
 # Fetch Historical Data
-data_file = data_path / f"{ticker}.tsv"
-print(f"Data in file: {data_file}")
-if use_file_data:
-    df = pd.read_csv(data_file, sep='\t', index_col='Date', parse_dates=True)
-else:
-    df = yf.download(ticker, start=start_date, end=end_date, progress=False)
-
-    # Flatten MultiIndex columns if yfinance returns them
-    if isinstance(df.columns, pd.MultiIndex):
-        df.columns = df.columns.get_level_values(0)
-
-    df.to_csv(data_file, sep='\t')
+df = data.load_prices(ticker, data_path, start_date, end_date, use_file_data)
 
 # Add risk-free rate column
 df['yrf'] = rf  # Yearly rate. In real life this could be time-dependent.
@@ -69,7 +42,7 @@ df["SMA_Short"] = df["Close"].rolling(window=short_window).mean()
 df["SMA_Long"] = df["Close"].rolling(window=long_window).mean()
 
 # Define signal: 1 when Short SMA > Long SMA (Long), 0 otherwise (Cash)
-df["Signal"] = np.where(df["SMA_Short"] > df["SMA_Long"], 1, 0)
+df["Signal"] = signals.sma_crossover(df["Close"], short_window, long_window)
 
 # Enter at today's close after observing today's signal. Earn from tomorrow's return.
 df["Position"] = df["Signal"].shift(1)#.fillna(0)
@@ -92,8 +65,8 @@ total_return = (df["Strategy_Equity"].iloc[-1] / initial_capital - 1) * 100
 benchmark_return = (df["Benchmark_Equity"].iloc[-1] / initial_capital - 1) * 100
 
 # Annualized Sharpe Ratio
-strategy_sharpe = annualized_sharpe(df["Strategy_Return"], df['drf'], yearly_trading_days)
-benchmark_sharpe = annualized_sharpe(df["Market_Return"], df['drf'], yearly_trading_days)
+strategy_sharpe = metrics.annualized_sharpe(df["Strategy_Return"], df['drf'], yearly_trading_days)
+benchmark_sharpe = metrics.annualized_sharpe(df["Market_Return"], df['drf'], yearly_trading_days)
 
 # Maximum Drawdown
 rolling_max = df["Strategy_Equity"].cummax()
