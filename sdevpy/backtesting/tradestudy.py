@@ -7,9 +7,12 @@ from sdevpy.timeseries import timeseriestools as tst
 
 
 def backtest_one_trade(from_date: str, trade_date: str, now_date: str, df_data: pd.DataFrame,
-                       weights: list[float], zscore_trade_date: float) -> dict:
-    """ Given a fixed basket, from date, trade date, now date, compute the sharpe ratio, z_score,
-        5D realized return and 10D realized return from trade date """
+                       weights: list[float], direction: int) -> dict:
+    """ Realized returns and max drawdowns 2, 5 and 10 days after trade_date of a position in the basket
+        held in `direction` (1 long, -1 short), in units of the basket's stdev from from_date to trade_date """
+    if direction not in (1, -1):
+        raise ValueError(f"Expected direction 1 (long) or -1 (short), got {direction}")
+
     # Compute the basket up to NOW, because we need the realized 5D and 10D returns
     series_up_to_now = tst.weighted_series(df_data.loc[from_date:now_date], weights)
 
@@ -36,31 +39,17 @@ def backtest_one_trade(from_date: str, trade_date: str, now_date: str, df_data: 
     if math.isnan(returns10d_from_tdate):
         raise Exception('Trade DATE is less than 10 days ago.') # pragma: no cov
 
-    if zscore_trade_date > 0:
-        # Flip the return sign if zscore is above 0, because we sell. The basket goes down and we earn
-        returns2d_from_tdate = -returns2d_from_tdate
-        returns5d_from_tdate = -returns5d_from_tdate
-        returns10d_from_tdate = -returns10d_from_tdate
-
-        # So the max draw down is the negative of the max returns
-        max_2d_draw_down_in_sd = -max_2d_rtns_in_sd
-        max_5d_draw_down_in_sd = -max_5d_rtns_in_sd
-        max_10d_draw_down_in_sd = -max_10d_rtns_in_sd
-    else:
-        # We buy so that max draw down is teh min returns
-        max_2d_draw_down_in_sd = min_2d_rtns_in_sd
-        max_5d_draw_down_in_sd = min_5d_rtns_in_sd
-        max_10d_draw_down_in_sd = min_10d_rtns_in_sd
-
-    # If the max draw down is a positive number, we floor it to 0 to show there is no loss
-    max_2d_draw_down_in_sd = np.minimum(max_2d_draw_down_in_sd, 0.0)
-    max_5d_draw_down_in_sd = np.minimum(max_5d_draw_down_in_sd, 0.0)
-    max_10d_draw_down_in_sd = np.minimum(max_10d_draw_down_in_sd, 0.0)
+    # P&L of the position = direction x change of the basket. Its worst point over each horizon is
+    # the basket's low when long, its high when short. Floored at 0 when the position never loses
+    returns2d_from_tdate *= direction
+    returns5d_from_tdate *= direction
+    returns10d_from_tdate *= direction
+    max_2d_draw_down_in_sd = np.min([direction * min_2d_rtns_in_sd, direction * max_2d_rtns_in_sd, 0.0])
+    max_5d_draw_down_in_sd = np.min([direction * min_5d_rtns_in_sd, direction * max_5d_rtns_in_sd, 0.0])
+    max_10d_draw_down_in_sd = np.min([direction * min_10d_rtns_in_sd, direction * max_10d_rtns_in_sd, 0.0])
 
     return {'2D Realized Rtns from Trade Date in SD': returns2d_from_tdate,
             '5D Realized Rtns from Trade Date in SD': returns5d_from_tdate,
             '10D Realized Rtns from Trade Date in SD': returns10d_from_tdate,
-            '2D max draw down in SD': max_2d_draw_down_in_sd,
-            '5D max draw down in SD': max_5d_draw_down_in_sd,
-            '10D max draw down in SD': max_10d_draw_down_in_sd,
-            'basket stdev on Trade Date': stdev_to_tdate}
+            '2D max draw down in SD': max_2d_draw_down_in_sd, '5D max draw down in SD': max_5d_draw_down_in_sd,
+            '10D max draw down in SD': max_10d_draw_down_in_sd, 'basket stdev on Trade Date': stdev_to_tdate}

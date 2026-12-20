@@ -18,7 +18,7 @@ def summary(bt: pd.DataFrame, yearly_days: int=252) -> dict:
     def total(equity):
         return equity.iloc[-1] / equity.iloc[0] - 1.0
 
-    position = bt['Position']
+    position = bt['Position'][bt['Market_Return'].notna()]  # Periods with a return: all dates but the first
     return {'Final Equity': bt['Strategy_Equity'].iloc[-1],
             'Strategy Return': total(bt['Strategy_Equity']),
             'Benchmark Return': total(bt['Benchmark_Equity']),

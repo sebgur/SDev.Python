@@ -86,38 +86,38 @@ def test_mr_ev_variance_increases_with_time():
 
 
 def test_mr_sharpe_return_keys():
-    res = compute_sharpe_ratio(MR_LEVEL, MR_RATE, 5, 90.0, NORMAL_VOL, current_zscore=-1.0)
+    res = compute_sharpe_ratio(MR_LEVEL, MR_RATE, 5, 90.0, NORMAL_VOL, direction=1.0)
     assert set(res.keys()) == {'Sharpe Ratio', 'Return Expectation', 'Return SD'}
 
 
 def test_mr_sharpe_return_sd_positive():
-    res = compute_sharpe_ratio(MR_LEVEL, MR_RATE, 5, 90.0, NORMAL_VOL, current_zscore=-1.0)
+    res = compute_sharpe_ratio(MR_LEVEL, MR_RATE, 5, 90.0, NORMAL_VOL, direction=1)
     assert res['Return SD'] > 0.0
 
 
 def test_mr_sharpe_positive_when_buying_below_mean():
     # below mean → zscore < 0 → we buy → price expected to rise → positive sharpe
-    res = compute_sharpe_ratio(MR_LEVEL, MR_RATE, 5, 90.0, NORMAL_VOL, current_zscore=-1.0)
+    res = compute_sharpe_ratio(MR_LEVEL, MR_RATE, 5, 90.0, NORMAL_VOL, direction=1)
     assert res['Sharpe Ratio'] > 0.0
     assert res['Return Expectation'] > 0.0
 
 
 def test_mr_sharpe_positive_when_shorting_above_mean():
     # above mean → zscore > 0 → we short → price expected to fall → positive sharpe
-    res = compute_sharpe_ratio(MR_LEVEL, MR_RATE, 5, 110.0, NORMAL_VOL, current_zscore=+1.0)
+    res = compute_sharpe_ratio(MR_LEVEL, MR_RATE, 5, 110.0, NORMAL_VOL, direction=-1)
     assert res['Sharpe Ratio'] > 0.0
     assert res['Return Expectation'] > 0.0
 
 
-def test_mr_sharpe_expectation_flips_sign_with_zscore():
-    buy = compute_sharpe_ratio(MR_LEVEL, MR_RATE, 5, 90.0, NORMAL_VOL, current_zscore=-1.0)
-    sell = compute_sharpe_ratio(MR_LEVEL, MR_RATE, 5, 90.0, NORMAL_VOL, current_zscore=+1.0)
+def test_mr_sharpe_expectation_flips_sign_with_direction():
+    buy = compute_sharpe_ratio(MR_LEVEL, MR_RATE, 5, 90.0, NORMAL_VOL, direction=1)
+    sell = compute_sharpe_ratio(MR_LEVEL, MR_RATE, 5, 90.0, NORMAL_VOL, direction=-1)
     assert np.isclose(buy['Return Expectation'], -sell['Return Expectation'])
 
 
 def test_mr_sharpe_sd_consistent_with_variance():
     _, vardx = mr_expected_and_variance_change(MR_LEVEL, MR_RATE, 5, 90.0, NORMAL_VOL)
-    res = compute_sharpe_ratio(MR_LEVEL, MR_RATE, 5, 90.0, NORMAL_VOL, current_zscore=-1.0)
+    res = compute_sharpe_ratio(MR_LEVEL, MR_RATE, 5, 90.0, NORMAL_VOL, direction=1)
     assert np.isclose(res['Return SD'], np.sqrt(vardx))
 
 
@@ -218,3 +218,9 @@ def test_rolling_mr_params_zscore():
     res = rolling_mean_reversion_params(s, 60)
     expected = (s - res['MR Level']) / res['Stationary SD']
     np.testing.assert_allclose(res['Z-Score'], expected, rtol=1e-14, equal_nan=True)
+
+
+@pytest.mark.parametrize("direction", [0, 2, -0.5])
+def test_mr_sharpe_rejects_invalid_direction(direction):
+    with pytest.raises(ValueError, match="Expected direction"):
+        compute_sharpe_ratio(MR_LEVEL, MR_RATE, 5, 90.0, NORMAL_VOL, direction)

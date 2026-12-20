@@ -70,9 +70,10 @@ def coint_diagnostics(test: dict, df_data: pd.DataFrame, verbose: bool=True, det
     current_level = mr_ts.get_current_level()
     daily_hist_normal_vol = tst.last_daily_hist_normal_vol(johansen_basket)
     current_zscore = mr_ts.get_current_zscore()
+    direction = -1 if current_zscore > 0 else 1  # Mean reversion: sell the basket when rich, else buy
 
     res_sharpe = mr.compute_sharpe_ratio(mr_level, mr_rate, time_in_days, current_level,
-                                         daily_hist_normal_vol, current_zscore)
+                                         daily_hist_normal_vol, direction)
 
     sharpe_ratio_half_life = res_sharpe['Sharpe Ratio']
 
@@ -81,17 +82,10 @@ def coint_diagnostics(test: dict, df_data: pd.DataFrame, verbose: bool=True, det
 
     position_df, usd_amount = create_position(df_data, weights)
 
-    what_you_should_trade = list(position_df['market convention notional'].values)
-    what_you_should_trade_usd_amount = usd_amount
+    what_you_should_trade = [direction * n for n in position_df['market convention notional'].values]
+    what_you_should_trade_usd_amount = direction * usd_amount
 
     rsi_14 = RSIIndicator(johansen_basket, 14).rsi().iloc[-1]
-
-    # Flip the sign of the basket if SD is +ve, to indicate that we sell the basket
-    if current_zscore > 0:
-        for i in range(len(what_you_should_trade)):
-            what_you_should_trade[i] = -what_you_should_trade[i]
-
-        what_you_should_trade_usd_amount = -1 * what_you_should_trade_usd_amount
 
     if verbose:
         const_pvalue = round(mr_ts.get_const_pvalue(), 8)

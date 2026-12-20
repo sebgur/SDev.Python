@@ -5,7 +5,7 @@ import pandas as pd
 from statsmodels.tsa.vector_ar.vecm import coint_johansen
 from sdevpy.timeseries.cointegration import johansen_test, norm_1st_eigvec
 from sdevpy.timeseries.fxbasket import coint_diagnostics, create_position, is_inverted_quote_bbg
-from sdevpy.tests.test_backtesting.test_cointegration import make_cointegrated
+from sdevpy.tests.test_timeseries.test_cointegration import make_cointegrated
 
 
 _MOD = "sdevpy.timeseries.fxbasket"

@@ -150,17 +150,14 @@ def mr_expected_and_variance_change(mr_level, mr_rate, time, current_level, norm
     return edx, vardx
 
 
-def compute_sharpe_ratio(mr_level, mr_rate, time, current_level, normal_vol, current_zscore):
+def compute_sharpe_ratio(mr_level, mr_rate, time, current_level, normal_vol, direction):
     """ Calculate Sharpe ratio """
+    if direction not in (1, -1):
+        raise ValueError(f"Expected direction 1 (long) or -1 (short), got {direction}")
+
     mean_s, var_s = mr_expected_and_variance_change(mr_level, mr_rate, time, current_level, normal_vol)
-    expectation_over_t = 0
+    expectation_over_t = direction * mean_s
     vol_over_t = np.sqrt(var_s)
-
-    if current_zscore < 0: # We buy the basket
-        expectation_over_t = mean_s
-    else: # We short the basket
-        expectation_over_t = -mean_s
-
     sharpe_ratio = expectation_over_t / vol_over_t
 
     return {'Sharpe Ratio': sharpe_ratio, 'Return Expectation': expectation_over_t, 'Return SD': vol_over_t}
