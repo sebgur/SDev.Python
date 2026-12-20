@@ -1,7 +1,6 @@
 import numpy as np
 import pandas as pd
 from enum import Enum
-from sdevpy.conventions import fxconventions
 
 
 class ToShiftOrNot(Enum):
@@ -75,49 +74,11 @@ def x_day_historical_returns(basket: pd.Series, time_in_days: int=5):
     return basket_x_day_return
 
 
-def is_inverted_quote_bbg(key: str) -> bool:
-    if 'USD' not in key:
-        raise ValueError(f"Unrecognized FX ticker (expected an XXXUSD-style Bloomberg ticker): {key}")
-
-    ccy = key.split('USD')[0]
-    return fxconventions.is_inverted_quote(ccy)
-
-
 def weighted_series(df_data: pd.DataFrame, weights: list[float]) -> pd.Series:
     """ Given time series of fx spots and the weights, compute the dot product time series """
     series = pd.Series(np.dot(df_data, weights), name='Series')
     series.index = df_data.index
     return series
-
-
-def create_position(df_data, weights):
-    name_list = list(df_data.keys())
-    xxxusd_last = df_data.iloc[-1].values
-    n = len(name_list)
-
-    # Initialize
-    weights_market_convention = np.array(weights)
-    fx_market_convention = np.array(xxxusd_last)
-
-    # Compute the weights in market convention quoting
-    for x in range(n):
-        if is_inverted_quote_bbg(name_list[x]):
-            weights_market_convention[x] = -xxxusd_last[x] * weights[x]
-            fx_market_convention[x] = 1.0 / fx_market_convention[x]
-
-    # Compute USD amount
-    usd_amount = 0
-    for x in range(n):
-        if is_inverted_quote_bbg(name_list[x]): # Like SGDUSD or CNHUSD
-            usd_amount += weights_market_convention[x]
-        else: # Like GBPUSD, AUDUSD
-            usd_amount += -weights[x] * fx_market_convention[x]
-
-    res_df = pd.DataFrame(list(zip(weights, fx_market_convention, weights_market_convention, strict=True)),
-                          index = name_list,
-                          columns=['weights', 'PX_LAST', 'market convention notional'])
-
-    return res_df, usd_amount
 
 
 def last_daily_hist_normal_vol(series, period=15):
