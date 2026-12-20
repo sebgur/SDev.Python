@@ -1,4 +1,5 @@
-import os
+""" After-the-fact study of a single mean reversion trade on a fixed basket: realized returns and
+    drawdowns over 2, 5 and 10 days after the trade date, in units of the basket's stdev """
 import numpy as np
 import pandas as pd
 import math
@@ -63,25 +64,3 @@ def backtest_one_trade(from_date: str, trade_date: str, now_date: str, df_data: 
             '5D max draw down in SD': max_5d_draw_down_in_sd,
             '10D max draw down in SD': max_10d_draw_down_in_sd,
             'basket stdev on Trade Date': stdev_to_tdate}
-
-
-if __name__ == "__main__":
-    ROOT = r"C:\\temp\\sdevpy\\cointegration"
-    FROM = '2013-04-23'
-    TRADE_DATE = '2020-01-15'
-    NOW = '2020-06-02'
-    tickers = ['AUDUSD Curncy', 'NZDUSD Curncy', 'CADUSD Curncy']
-    weights = [1.0, -0.77030425, -0.41245188]
-    zscore_trade_date = -1.508
-
-    data_file = os.path.join(ROOT, "fx_spots.tsv")
-    df_raw = pd.read_csv(data_file, sep='\t')
-    df_raw.set_index('Dates', inplace=True)
-    df_fx_spots = df_raw.loc[FROM:NOW]
-    df_data = df_fx_spots[tickers]
-    backtest = backtest_one_trade(FROM, TRADE_DATE, NOW, df_data, weights, zscore_trade_date)
-    print(backtest)
-
-    print(round(10000.0 * (backtest['5D Realized Rtns from Trade Date in SD']- -0.0939747144428266), 4))
-    print(round(10000.0 * (backtest['5D max draw down in SD'] - -0.19568917067110778), 4))
-    print(round(10000.0 * (backtest['basket stdev on Trade Date'] - 0.017399315329440185), 4))

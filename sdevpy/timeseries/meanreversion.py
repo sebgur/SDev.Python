@@ -3,6 +3,24 @@ import pandas as pd
 import statsmodels.api as sm
 
 
+def rolling_mean_reversion_params(s: pd.Series, window: int) -> pd.DataFrame:
+    """ Rolling compute_mean_reversion_params without look-ahead: the row at date t regresses
+        ds(u) = s(u) - s(u-1) on s(u-1) over the window dates u <= t (closed-form OLS).
+        Columns: MR Rate (b, per period), MR Level (-a/b), Half Life (-ln2/b, in periods) and
+        Stationary SD (stdev of the fitted AR(1) s(u) = a + (1+b) s(u-1) + e around its level).
+        Level, Half Life and Stationary SD are NaN where the fit is not stationary (b outside (-2, 0)) """
+    x = s.shift(1)
+    ds = s.diff()
+    x_var = x.rolling(window).var()
+    b = ds.rolling(window).cov(x) / x_var
+    a = ds.rolling(window).mean() - b * x.rolling(window).mean()
+    resid_var = (ds.rolling(window).var() - b * b * x_var) * (window - 1) / (window - 2)
+    b_mr = b.where((b < 0.0) & (b > -2.0))
+    stat_var = resid_var / (1.0 - (1.0 + b_mr) ** 2)
+    return pd.DataFrame({'MR Rate': b, 'MR Level': -a / b_mr, 'Half Life': -np.log(2) / b_mr,
+                         'Stationary SD': np.sqrt(stat_var)}, index=s.index)
+
+
 class MeanRevertingTimeSeries:
     def __init__(self, time_series):
         self.time_series = time_series

@@ -1,6 +1,6 @@
 import numpy as np
 import pandas as pd
-from sdevpy.timeseries.backtesting import backtest_one_trade
+from sdevpy.backtesting.tradestudy import backtest_one_trade
 
 
 EXPECTED_KEYS = [
