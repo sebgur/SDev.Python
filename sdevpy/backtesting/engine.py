@@ -29,7 +29,7 @@ def run_backtest(close: pd.Series, signal: pd.Series, rf: float|pd.Series=0.0, c
     df['Trades'] = df['Position'].diff().abs().fillna(0.0)
     df['Market_Return'] = df['Close'].pct_change()  # NaN on the first date
     df['Strategy_Return'] = (df['Position'] * df['Market_Return'] + (1.0 - df['Position']) * df['drf']
-                             - df['Trades'] * commission)
+                            - df['Trades'] * commission)
     df['Benchmark_Equity'] = initial_capital * (1.0 + df['Market_Return'].fillna(0.0)).cumprod()
     df['Strategy_Equity'] = initial_capital * (1.0 + df['Strategy_Return'].fillna(0.0)).cumprod()
     df['Drawdown'] = metrics.drawdown(df['Strategy_Equity'])
