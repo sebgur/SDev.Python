@@ -20,6 +20,8 @@
       "Bash",
       "Edit(/claude/**)",
       "Edit(//tmp/**)",
+      "Edit(~/Library/CloudStorage/OneDrive-Personal/Work/sdevpy-notes/**)",
+      "Edit(~/OneDrive/Work/sdevpy-notes/**)",
       "Edit(/.claude/skills/code-review/**)",
       "Edit(/.claude/skills/recommendations/**)",
       "Edit(/.claude/skills/test-review/**)",
@@ -34,6 +36,8 @@
       "Skill(keybindings-help)",
       "Skill(keybindings-help:*)",
       "Write(/claude/**)",
+      "Write(~/Library/CloudStorage/OneDrive-Personal/Work/sdevpy-notes/**)",
+      "Write(~/OneDrive/Work/sdevpy-notes/**)",
       "Write(//tmp/**)",
       "Write(//private/tmp/**)"
     ],

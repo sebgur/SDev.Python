@@ -3,6 +3,14 @@ import pandas as pd
 import statsmodels.api as sm
 
 
+############ TODO #################################################################################
+# Clarify notations in rolling_mean vs latex doc
+# Unify notations in compute_mean_reversion_params()
+# Can we put them in one single function and simply pass a method argument to choose the method?
+# What's the relation to Dickey-Fuller and Adjusted Dickey-Fuller?
+
+
+
 def rolling_mean_reversion_params(s: pd.Series, window: int) -> pd.DataFrame:
     """ Rolling compute_mean_reversion_params without look-ahead: the row at date t regresses
         ds(u) = s(u) - s(u-1) on s(u-1) over the window dates u <= t (closed-form OLS).

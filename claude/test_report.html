@@ -23,28 +23,24 @@ pre{background:#161b22;border:1px solid #30363d;padding:6px 10px;white-space:pre
 footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 </style></head>
 <body>
-<div class="box amber"><h1>Coverage: 99.8% (<span class="neg">-0.1%</span>) — 2572 passed, 0 failed, 0 skipped, <span class="xf">34 xfailed</span></h1>
-<p>2026-12-20 15:44:28 · TF tests excluded</p></div>
-<div class="box green"><h1>Runtime: 18.1 s</h1>
-<p>Previous: 23.4 s · Change: -22.5% · Expected for 2606 tests: 23.4 s</p></div>
+<div class="box green"><h1>Coverage: 99.8% (+0.0%) — 2572 passed, 0 failed, 0 skipped, <span class="xf">34 xfailed</span></h1>
+<p>2026-12-20 22:38 · TF tests excluded</p></div>
+<div class="box green"><h1>Runtime: 16.2 s</h1>
+<p>Previous: 16.3 s · Change: -0.8% · Expected for current test count: 16.3 s</p></div>
 
 <h2>Comparison with previous run</h2>
 <table>
-<tr><th></th><th>Previous (20-Dec 15:42)</th><th>Current (20-Dec 15:44)</th><th>Change</th></tr>
+<tr><th>Metric</th><th>Previous (20-Dec 15:44)</th><th>Current (20-Dec 22:38)</th><th>Change</th></tr>
 <tr><td>tests</td><td>2606</td><td>2606</td><td>0</td></tr>
 <tr><td>passed</td><td>2572</td><td>2572</td><td>0</td></tr>
 <tr><td>failed</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>errors</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>skipped</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>xfailed</td><td>34</td><td>34</td><td>0</td></tr>
-<tr><td>statements</td><td>10302</td><td>10316</td><td>+14</td></tr>
-<tr><td>untested lines</td><td>11</td><td>24</td><td>+13</td></tr>
-<tr><td>coverage %</td><td>99.89</td><td>99.77</td><td class="ca">-0.12</td></tr>
+<tr><td>statements</td><td>10316</td><td>10316</td><td>0</td></tr>
+<tr><td>untested lines</td><td>24</td><td>24</td><td>0</td></tr>
+<tr><td>coverage %</td><td>99.77</td><td>99.77</td><td class="cg">+0.00</td></tr>
 </table>
-<p>Coverage drop: the new <code>drop_reversal</code> (sdevpy/backtesting/signals.py:33-52) has no test; its 13 body lines
-(38-39, 41-50, 52) are all untested. sdevpy/tests/test_backtesting/test_signals.py does not reference it.
-The previous entry (15:42:46) was written to the history by the interrupted run; its figures (10302 statements,
-11 untested) match the last Mac-mini run at 11:58, so the deltas are the same against either.</p>
 
 <h2>Top 10 files by untested lines</h2>
 <table>
@@ -100,7 +96,6 @@ The previous entry (15:42:46) was written to the history by the interrupted run;
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[5]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
 </table>
 
-<footer>Commit 8cc211e+dirty · Machine Sebastiens-MacBook-Pro
-<pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage .venv314/bin/python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre>
-</footer>
+<footer>Commit 39e863c+dirty · Sebastiens-Mac-mini
+<pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre></footer>
 </body></html>

@@ -11,10 +11,14 @@ import matplotlib.pyplot as plt
 from sdevpy.backtesting import data, engine, metrics, plotting, signals
 
 
+############ TODO #############################
+# Isn't this starting by a sell?
+# Bring its nice buy/sell plot triangles to the other ones, if not to the base plotting
+
 root_path = Path.home() / "temp" / "sdevpy"
 output_path = root_path / "backtesting"
 use_file_data = True
-ticker = "BLOK"
+ticker = "AAPL"
 start_date, end_date = "2020-01-01", "2025-01-01"
 eval_start = "2020-04-01"
 commission = 0.001  # 0.1% fee per unit of traded notional
