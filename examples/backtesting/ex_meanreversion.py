@@ -5,8 +5,6 @@ Strategy
     last `window` days: z = (Close - MR level) / stationary SD. Long when z < -entry, held until
     z > -exit; short when z > entry, held until z < exit (long_only: no short leg). Windows whose
     fit is not mean reverting, or reverts too slowly (half-life > max_half_life), give no signal.
-    This is the single-asset version of the trade in sdevpy.timeseries.cointegration, where the
-    traded series is a cointegrated basket instead of a price.
 Timing, returns
     See sdevpy.backtesting.engine: traded at the signal's close, held from the next day, cash
     earns the risk-free rate, commission on traded notional. Benchmark is buy-and-hold.

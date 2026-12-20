@@ -210,7 +210,9 @@ def test_rolling_mr_params_not_mean_reverting_is_nan():
     s = pd.Series(100.0 * np.exp(0.01 * np.arange(200)))
     res = rolling_mean_reversion_params(s, 60).iloc[60:]
     assert (res['MR Rate'] > 0.0).all()
-    assert res.drop(columns='MR Rate').isna().all().all()
+    assert res.drop(columns=['MR Rate', 'DF t-stat', 'DF p-value']).isna().all().all()
+    assert (res['DF t-stat'].dropna() > 0.0).all()
+    assert (res['DF p-value'].dropna() == 1.0).all()
 
 
 def test_rolling_mr_params_zscore():

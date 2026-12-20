@@ -1,14 +1,61 @@
+""" Fiting and testing of mean reverting processes.
+
+    The process s(t) is defined by
+        ds(t) = kappa x (bigl - s(t-1))dt + sigma x dW(t)
+    where bigl is the long term mean and kappa is the mean reversion speed
+
+    Interpretation of p-value: a low p-value in Dickey-Fuller is strong evidence of mean reversion.
+    That is, it is likely that the process is mean-reverting, but whether it is OU-like mean reverting
+    or mean reverting in a different way, the test doesn't say. It could be mean-reverting but in a
+    non-OU way (such as non-linear reversion).
+
+    How to interpret the DF t-stat
+      DF t-stat   |	        Interpretation
+    > -1.5	      | Looks like a random walk, or a trend (the t-stat is positive if b > 0)
+    -1.5 to -2.86 | Not proven. Could be a random walk, or a slow OU process on too short a window
+    < -2.86	      | Rejects a random walk at 5%
+    < -3.43	      | Rejects at 1%
+
+    DF t-stat | DF p-value | Interpretationg
+     0.0	  |   0.96     | Random walk or trend
+    -1.0	  |   0.75     |
+    -1.5	  |   0.53     | About the median of a pure random walk
+    -2.0	  |   0.29     | Not proven
+    -2.57	  |   0.10     | 10% cutoff
+    -2.86	  |   0.05     | 5% cutoff
+    -3.0	  |   0.03     |
+    -3.43	  |   0.01     | 1% cutoff
+    -4.0	  |   0.0014   |
+    -5.0	  |   ~1e-5    |
+"""
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
+from scipy.stats import norm
 
 
 ############ TODO #################################################################################
 # Clarify notations in rolling_mean vs latex doc
 # Unify notations in compute_mean_reversion_params()
+# Return dict instead of DataFrame? dataclass?
 # Can we put them in one single function and simply pass a method argument to choose the method?
 # What's the relation to Dickey-Fuller and Adjusted Dickey-Fuller?
 
+# MacKinnon (1994) p-value surface, DF test with constant, one series (statsmodels.tsa.adfvalues)
+_DF_C_SMALLP = (2.1659, 1.4412, 0.038269)
+_DF_C_LARGEP = (1.7339, 0.93202, -0.12745, -0.010368)
+_DF_C_STAR, _DF_C_MIN, _DF_C_MAX = -1.61, -18.83, 2.74
+
+
+def df_pvalue(t_stat: pd.Series) -> pd.Series:
+    """ Dickey-Fuller p-value (with constant) of a series of DF t-stats, MacKinnon (1994)
+        asymptotic surface. Vectorised statsmodels.tsa.adfvalues.mackinnonp(t, 'c', N=1) """
+    t = t_stat.to_numpy(dtype=float)
+    small = np.polyval(_DF_C_SMALLP[::-1], t)
+    large = np.polyval(_DF_C_LARGEP[::-1], t)
+    p = norm.cdf(np.where(t <= _DF_C_STAR, small, large))
+    p = np.where(t > _DF_C_MAX, 1.0, np.where(t < _DF_C_MIN, 0.0, p))
+    return pd.Series(np.where(np.isnan(t), np.nan, p), index=t_stat.index)
 
 
 def rolling_mean_reversion_params(s: pd.Series, window: int) -> pd.DataFrame:
@@ -17,18 +64,21 @@ def rolling_mean_reversion_params(s: pd.Series, window: int) -> pd.DataFrame:
         Columns: MR Rate (b, per period), MR Level (-a/b), Half Life (-ln2/b, in periods),
         Stationary SD (stdev of the fitted AR(1) s(u) = a + (1+b) s(u-1) + e around its level) and
         Z-Score ((s(t) - MR Level) / Stationary SD).
-        All but MR Rate are NaN where the fit is not stationary (b outside (-2, 0)) """
+        DF t-stat (Dickey-Fuller statistic of b) and DF p-value (MacKinnon, asymptotic, H0=unit root).
+        All but MR Rate and the DF columns are NaN where the fit is not stationary (b outside (-2, 0)) """
     x = s.shift(1)
     ds = s.diff()
     x_var = x.rolling(window).var()
     b = ds.rolling(window).cov(x) / x_var
     a = ds.rolling(window).mean() - b * x.rolling(window).mean()
     resid_var = (ds.rolling(window).var() - b * b * x_var) * (window - 1) / (window - 2)
+    df_tstat = b / np.sqrt(resid_var / ((window - 1) * x_var))
     b_mr = b.where((b < 0.0) & (b > -2.0))
     mr_level = -a / b_mr
     stat_sd = np.sqrt(resid_var / (1.0 - (1.0 + b_mr) ** 2))
     return pd.DataFrame({'MR Rate': b, 'MR Level': mr_level, 'Half Life': -np.log(2) / b_mr,
-                         'Stationary SD': stat_sd, 'Z-Score': (s - mr_level) / stat_sd}, index=s.index)
+                         'Stationary SD': stat_sd, 'Z-Score': (s - mr_level) / stat_sd,
+                         'DF t-stat': df_tstat, 'DF p-value': df_pvalue(df_tstat)}, index=s.index)
 
 
 class MeanRevertingTimeSeries:
@@ -169,54 +219,3 @@ def compute_sharpe_ratio(mr_level, mr_rate, time, current_level, normal_vol, dir
     sharpe_ratio = expectation_over_t / vol_over_t
 
     return {'Sharpe Ratio': sharpe_ratio, 'Return Expectation': expectation_over_t, 'Return SD': vol_over_t}
-
-
-if __name__ == "__main__":
-    # import matplotlib.pyplot as plt
-    # Generate a mean reverting time series i.e. a process s(t) defined by
-    # ds(t) = lambda x (sbar - s(t-1))dt + sigma x dW(t)
-    # where sbar is the long term mean and lambda is the mean reversion speed
-    n_days = 252 * 10
-    s0 = 119
-    sbar = 120
-    starget = sbar * 0.99999
-    ttarget = 1.0 # in years
-    kappa = - np.log((starget - sbar) / (s0 - sbar)) / ttarget
-    dt = 1.0 / 252.0
-    sqrt_dt = np.sqrt(dt)
-    sigma = 0.1 * s0
-
-    print(f"Simulating time series for {n_days} days")
-    t0 = 0.0
-    svec = [s0]
-    tvec = [t0]
-    ltmean = [sbar] * (n_days + 1)
-    rng = np.random.RandomState(42)
-    gaussians = rng.normal(0.0, 1.0, n_days)
-    se = s0
-    te = t0
-    for g in gaussians:
-        ds = kappa * (sbar - se) * dt + sigma * sqrt_dt * g
-        se = se + ds
-        te = te + dt
-        svec.append(se)
-        tvec.append(te)
-
-    # Plot
-    # plt.plot(tvec, svec, color='blue')
-    # plt.plot(tvec, ltmean, color='red')
-    # plt.show()
-
-    # Run the test and see if it finds its mean reversion
-    s = pd.DataFrame({'T': tvec, 'S': svec})
-    s = s[['S']]
-
-    print("Estimation mean reversion parameters")
-    mr_res = compute_mean_reversion_params(s)
-    mr_rate = mr_res['MR Rate']
-    mr_level = mr_res['MR Level']
-
-    print(f"True MR level: {sbar:,.6f}")
-    print(f"Estimated MR level: {mr_level:,.6f}")
-    print(f"True MR speed: {kappa:,.6f}")
-    print(f"Estimated MR speed: {-mr_rate / dt:,.6f}")
