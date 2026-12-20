@@ -14,11 +14,12 @@ import matplotlib.pyplot as plt
 from sdevpy.backtesting import data, engine, metrics, plotting, signals
 
 
-root_path = Path.home() / "sdevpy"
+root_path = Path.home() / "temp" / "sdevpy"
 output_path = root_path / "backtesting"
 use_file_data = True
 ticker = "AAPL"
-start_date, end_date = "2020-01-01", "2025-01-01"
+start_date, end_date = "2020-01-01", "2025-01-01"  # Data, including the warm-up
+eval_start = "2020-04-01"  # Evaluation from there to end_date, after the warm-up
 commission = 0.001  # 0.1% fee per trade
 initial_capital = 10_000.0
 short_window, long_window = 20, 50
@@ -36,7 +37,7 @@ df = data.load_prices(ticker, data_path, start_date, end_date, use_file_data)
 signal = signals.sma_crossover(df["Close"], short_window, long_window)
 
 # Run backtesting
-bt = engine.run_backtest(df['Close'], signal, rf, commission, initial_capital)
+bt = engine.run_backtest(df['Close'], signal, rf, commission, initial_capital, start=eval_start, end=end_date)
 
 #### Output ####
 output_path.mkdir(parents=True, exist_ok=True)

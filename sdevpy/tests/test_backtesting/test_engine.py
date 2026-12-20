@@ -110,3 +110,65 @@ def test_drawdown_column():
     bt = engine.run_backtest(close, _series([1.0] * 5))
     pd.testing.assert_series_equal(bt['Drawdown'], metrics.drawdown(bt['Strategy_Equity']), check_names=False)
     assert (bt['Drawdown'] <= 0.0).all()
+
+
+######### Evaluation window #######################################################################
+def test_window_starts_at_first_defined_signal():
+    """ Warm-up dates are dropped for strategy and benchmark: both start from the capital on 2nd date """
+    close = _series([100.0, 50.0, 100.0, 110.0])
+    bt = engine.run_backtest(close, _series([np.nan, 1.0, 1.0, 1.0]), initial_capital=10.0)
+    pd.testing.assert_index_equal(bt.index, close.index[1:])
+    assert bt['Benchmark_Equity'].iloc[0] == 10.0 and bt['Strategy_Equity'].iloc[0] == 10.0
+    assert bt['Benchmark_Equity'].iloc[-1] == pytest.approx(22.0, rel=1e-14)
+
+
+def test_window_start_end_included():
+    close = _series(np.linspace(100.0, 110.0, 10))
+    bt = engine.run_backtest(close, _series([1.0] * 10), start=close.index[2], end=close.index[6])
+    assert bt.index[0] == close.index[2] and bt.index[-1] == close.index[6]
+    assert len(bt) == 5
+
+
+def test_window_accepts_date_strings():
+    close = _series(np.linspace(100.0, 110.0, 10))  # 2024-01-01 to 2024-01-12, business days
+    bt = engine.run_backtest(close, _series([1.0] * 10), start='2024-01-03', end='2024-01-09')
+    assert bt.index[0] == pd.Timestamp('2024-01-03') and bt.index[-1] == pd.Timestamp('2024-01-09')
+
+
+def test_window_is_backtest_of_the_slice():
+    """ Same as backtesting the sliced data, whatever came before start """
+    rng = np.random.default_rng(2)
+    close = _series(100.0 * np.exp(np.cumsum(rng.normal(0.0, 0.01, 50))))
+    signal = _series(rng.choice([-1.0, 0.0, 1.0], 50))
+    signal.iloc[:10] = np.nan
+    rf = _series(rng.uniform(0.0, 0.05, 50))
+    start, end = close.index[15], close.index[40]
+    bt = engine.run_backtest(close, signal, rf, 0.001, 100.0, start=start, end=end)
+    ref = engine.run_backtest(close[start:end], signal[start:end], rf[start:end], 0.001, 100.0)
+    pd.testing.assert_frame_equal(bt, ref)
+
+
+def test_window_inception_trade():
+    """ In cash at the close of start, trades into Signal[start] there: commission on the next date """
+    c = 0.001
+    close = _series([100.0, 100.0, 100.0, 110.0])
+    bt = engine.run_backtest(close, _series([1.0, 1.0, 1.0, 1.0]), commission=c, start=close.index[1])
+    np.testing.assert_array_equal(bt['Position'], [0.0, 1.0, 1.0])
+    np.testing.assert_array_equal(bt['Trades'], [0.0, 1.0, 0.0])
+    np.testing.assert_allclose(bt['Strategy_Return'].iloc[1:], [-c, 0.1], rtol=1e-14)
+
+
+def test_window_undefined_signal_raises():
+    close = _series([100.0] * 5)
+    with pytest.raises(ValueError, match="Signal undefined on 2024-01-02"):
+        engine.run_backtest(close, _series([np.nan, np.nan, 1.0, 1.0, 1.0]), start=close.index[1])
+    with pytest.raises(ValueError, match="Signal undefined on 2024-01-04"):
+        engine.run_backtest(close, _series([1.0, 1.0, 1.0, np.nan, 1.0]))
+    with pytest.raises(ValueError, match="Signal is never defined"):
+        engine.run_backtest(close, _series([np.nan] * 5))
+
+
+def test_window_empty_raises():
+    close = _series([100.0] * 5)
+    with pytest.raises(ValueError, match="No dates in the evaluation window"):
+        engine.run_backtest(close, _series([1.0] * 5), start='2025-01-01')

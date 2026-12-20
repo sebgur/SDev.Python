@@ -9,7 +9,7 @@ def _series(values):
 
 
 ######### sma_crossover ###########################################################################
-@pytest.mark.parametrize("long_only, expected", [(True, [0, 1, 1, 0, 0]), (False, [0, 1, 1, -1, -1])])
+@pytest.mark.parametrize("long_only, expected", [(True, [np.nan, 1, 1, 0, 0]), (False, [np.nan, 1, 1, -1, -1])])
 def test_sma_crossover_by_hand(long_only, expected):
     """ SMA1 = close, SMA2 = [nan, 1.5, 2.5, 2.5, 1.5]: above on dates 1-2, below on 3-4 """
     close = _series([1.0, 2.0, 3.0, 2.0, 1.0])
@@ -19,11 +19,21 @@ def test_sma_crossover_by_hand(long_only, expected):
 
 
 @pytest.mark.parametrize("long_only", [True, False])
-def test_sma_crossover_flat_during_warm_up(long_only):
+def test_sma_crossover_nan_during_warm_up(long_only):
     close = _series(np.linspace(100.0, 50.0, 30))  # Falling: short SMA below long SMA
     signal = signals.sma_crossover(close, 5, 20, long_only)
-    assert (signal.iloc[:19] == 0.0).all()
+    assert signal.iloc[:19].isna().all()
     assert (signal.iloc[19:] == (0.0 if long_only else -1.0)).all()
+
+
+def test_sma_crossover_nan_over_a_data_gap():
+    """ A missing close leaves the long SMA undefined for long_window dates: so is the signal """
+    close = _series(np.linspace(50.0, 100.0, 30))
+    close.iloc[25] = np.nan
+    for long_only in (True, False):
+        signal = signals.sma_crossover(close, 2, 3, long_only)
+        assert signal.iloc[25:28].isna().all()
+        assert (signal.iloc[2:25] == 1.0).all() and signal.iloc[28] == 1.0
 
 
 def test_sma_crossover_rising_is_long():
@@ -51,6 +61,13 @@ def test_zscore_band_reverses_in_one_step():
 def test_zscore_band_exit_past_the_band():
     """ From long to between exit and entry on the other side: flat, not short """
     np.testing.assert_array_equal(signals.zscore_band(_series([-2.5, 1.0]), 2.0, 0.5), [1, 0])
+
+
+def test_zscore_band_nan_during_warm_up():
+    """ Undefined until the z-score first is, flat on a later NaN """
+    z = _series([np.nan, np.nan, 0.0, -2.5, np.nan, -1.5])
+    for long_only in (False, True):
+        np.testing.assert_array_equal(signals.zscore_band(z, 2.0, 0.5, long_only), [np.nan, np.nan, 0, 1, 0, 0])
 
 
 def test_zscore_band_flat_on_nan():

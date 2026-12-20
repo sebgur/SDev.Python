@@ -17,11 +17,12 @@ from sdevpy.backtesting import data, engine, metrics, plotting, signals
 from sdevpy.timeseries import meanreversion as mr
 
 
-root_path = Path.home() / "sdevpy"
+root_path = Path.home() / "temp" / "sdevpy"
 output_path = root_path / "backtesting"
 use_file_data = True
 ticker = "AAPL"
-start_date, end_date = "2020-01-01", "2025-01-01"
+start_date, end_date = "2020-01-01", "2025-01-01"  # Data, including the warm-up
+eval_start = "2020-04-01"  # Evaluation from there to end_date, after the warm-up
 commission = 0.001  # 0.1% fee per unit of traded notional
 initial_capital = 10_000.0
 rf = 1.5 / 100  # Risk-free rate earned on cash
@@ -40,7 +41,7 @@ zscore = ou['Z-Score'].where(ou['Half Life'] <= max_half_life)
 signal = signals.zscore_band(zscore, entry, exit, long_only)
 
 # Backtest
-bt = engine.run_backtest(close, signal, rf, commission, initial_capital)
+bt = engine.run_backtest(close, signal, rf, commission, initial_capital, start=eval_start, end=end_date)
 bt = bt.join(ou)
 
 # Output

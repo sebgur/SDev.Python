@@ -1,4 +1,8 @@
 """ Vectorized daily backtest of one asset against cash.
+Evaluation window
+    Strategy and benchmark are both evaluated on [start, end] only. Inception is the close of start:
+    the portfolio is in cash, trades into Signal[start] and pays its commission. The history before
+    start is only there to warm up the signal, which must be defined (not NaN) from start on.
 Timing
     The signal is observed at the close of date t and traded at that same close (idealized
     market-on-close fill), so the position earns from t+1: Position[t] = Signal[t-1].
@@ -19,11 +23,27 @@ def daily_rate(yearly_rate: float|pd.Series, yearly_days: int=252) -> float|pd.S
 
 
 def run_backtest(close: pd.Series, signal: pd.Series, rf: float|pd.Series=0.0, commission: float=0.0,
-                 initial_capital: float=1.0, yearly_days: int=252) -> pd.DataFrame:
+                 initial_capital: float=1.0, yearly_days: int=252, start=None, end=None) -> pd.DataFrame:
     """ Backtest a target position signal (see module docstring). rf: yearly risk-free rate, constant
-        or per date. commission: cost per unit of traded notional. Returns per-date columns
-        Position, Market/Strategy_Return, Trades, Benchmark/Strategy_Equity, Drawdown """
+        or per date. commission: cost per unit of traded notional. start, end: evaluation window, both
+        included. start defaults to the first date where the signal is defined, end to the last date.
+        Returns per-date columns on [start, end]: Position, Market/Strategy_Return, Trades,
+        Benchmark/Strategy_Equity, Drawdown """
     df = pd.DataFrame({'Close': close, 'Signal': signal})
+    if start is None:
+        start = df['Signal'].first_valid_index()
+        if start is None:
+            raise ValueError("Signal is never defined")
+
+    df = df.loc[start:end].copy()
+    if df.empty:
+        raise ValueError(f"No dates in the evaluation window [{start}, {end}]")
+
+    undefined = df.index[df['Signal'].isna()]
+    if len(undefined) > 0:
+        raise ValueError(f"Signal undefined on {undefined[0]}, in the evaluation window from {start}: "
+                         "start later or load more history")
+
     df['drf'] = daily_rate(rf, yearly_days)
     df['Position'] = df['Signal'].shift(1).fillna(0.0)
     df['Trades'] = df['Position'].diff().abs().fillna(0.0)
