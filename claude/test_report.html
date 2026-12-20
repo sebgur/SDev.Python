@@ -1,9 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="color-scheme" content="dark">
-<title>sdevpy test report</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>sdevpy test report</title>
 <style>
 body{background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;max-width:1000px;margin:16px auto;padding:0 1em;font-size:16px}
 a{color:#58a6ff}
@@ -25,35 +21,35 @@ pre{background:#161b22;border:1px solid #30363d;padding:6px 10px;white-space:pre
 .xf{background:#0d1117;color:#d29922;padding:0 6px;font-weight:600}
 .neg{background:#0d1117;color:#f85149;padding:0 6px;font-weight:600}
 footer{margin-top:12px;color:#8b949e;font-size:0.85em}
-</style>
-</head>
+</style></head>
 <body>
-<div class="box green">
-<h1>Coverage: 99.9% (+0.0%) — 2572 passed, 0 failed, 0 skipped, <span class="xf">34 xfailed</span></h1>
-<p>2026-12-20 11:58:21 · TF tests excluded</p>
-</div>
-<div class="box green">
-<h1>Runtime: 16.3 s</h1>
-<p>Previous: 16.1 s · Change: +1.5% · Expected for 2606 tests: 16.1 s</p>
-</div>
+<div class="box amber"><h1>Coverage: 99.8% (<span class="neg">-0.1%</span>) — 2572 passed, 0 failed, 0 skipped, <span class="xf">34 xfailed</span></h1>
+<p>2026-12-20 15:44:28 · TF tests excluded</p></div>
+<div class="box green"><h1>Runtime: 18.1 s</h1>
+<p>Previous: 23.4 s · Change: -22.5% · Expected for 2606 tests: 23.4 s</p></div>
 
 <h2>Comparison with previous run</h2>
 <table>
-<tr><th></th><th>Previous (20-Dec 11:45)</th><th>Current (20-Dec 11:58)</th><th>Change</th></tr>
+<tr><th></th><th>Previous (20-Dec 15:42)</th><th>Current (20-Dec 15:44)</th><th>Change</th></tr>
 <tr><td>tests</td><td>2606</td><td>2606</td><td>0</td></tr>
 <tr><td>passed</td><td>2572</td><td>2572</td><td>0</td></tr>
 <tr><td>failed</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>errors</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>skipped</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>xfailed</td><td>34</td><td>34</td><td>0</td></tr>
-<tr><td>statements</td><td>10302</td><td>10302</td><td>0</td></tr>
-<tr><td>untested lines</td><td>11</td><td>11</td><td>0</td></tr>
-<tr><td>coverage %</td><td>99.89</td><td>99.89</td><td class="cg">+0.00</td></tr>
+<tr><td>statements</td><td>10302</td><td>10316</td><td>+14</td></tr>
+<tr><td>untested lines</td><td>11</td><td>24</td><td>+13</td></tr>
+<tr><td>coverage %</td><td>99.89</td><td>99.77</td><td class="ca">-0.12</td></tr>
 </table>
+<p>Coverage drop: the new <code>drop_reversal</code> (sdevpy/backtesting/signals.py:33-52) has no test; its 13 body lines
+(38-39, 41-50, 52) are all untested. sdevpy/tests/test_backtesting/test_signals.py does not reference it.
+The previous entry (15:42:46) was written to the history by the interrupted run; its figures (10302 statements,
+11 untested) match the last Mac-mini run at 11:58, so the deltas are the same against either.</p>
 
 <h2>Top 10 files by untested lines</h2>
 <table>
 <tr><th>File</th><th>Total Lines</th><th>Untested</th><th>Coverage %</th></tr>
+<tr><td>sdevpy/backtesting/signals.py</td><td>35</td><td>13</td><td class="ca">62.9</td></tr>
 <tr><td>sdevpy/calibration/rates/yieldcurve.py</td><td>154</td><td>2</td><td class="cg">98.7</td></tr>
 <tr><td>sdevpy/volatility/impliedvol/models/cubicvol.py</td><td>135</td><td>2</td><td class="cg">98.5</td></tr>
 <tr><td>sdevpy/volatility/impliedvol/models/svi.py</td><td>69</td><td>2</td><td class="cg">97.1</td></tr>
@@ -63,7 +59,6 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 <tr><td>sdevpy/volatility/impliedvol/models/logmix.py</td><td>356</td><td>1</td><td class="cg">99.7</td></tr>
 <tr><td>sdevpy/volatility/impliedvol/models/vsvi.py</td><td>88</td><td>1</td><td class="cg">98.9</td></tr>
 <tr><td>sdevpy/analytics/americantree.py</td><td>15</td><td>0</td><td class="cg">100.0</td></tr>
-<tr><td>sdevpy/analytics/bachelier.py</td><td>83</td><td>0</td><td class="cg">100.0</td></tr>
 </table>
 
 <h2>Expected failures (xfail)</h2>
@@ -105,9 +100,7 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[5]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
 </table>
 
-<footer>
-<p>Commit c75115c+dirty · Machine Sebastiens-Mac-mini</p>
-<pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre>
+<footer>Commit 8cc211e+dirty · Machine Sebastiens-MacBook-Pro
+<pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage .venv314/bin/python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre>
 </footer>
-</body>
-</html>
+</body></html>

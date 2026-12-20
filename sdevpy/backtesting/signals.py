@@ -30,6 +30,28 @@ def zscore_band(zscore: pd.Series, entry: float, exit: float, long_only: bool=Fa
     return signal.where(zscore.notna().cummax())
 
 
+def drop_reversal(close: pd.Series, drop: float, target: float) -> pd.Series:
+    """ Buy the dip: long from the close of a one-day fall of more than drop (return < -drop), held until
+        the close reaches (1 + target) x the entry close, sold at that close. One trade at a time: falls
+        during a trade are ignored. drop, target: fractions, e.g. 0.02, 0.025. NaN until the first return
+        is defined. No stop: a trade is held for as long as the target is not reached. """
+    if drop <= 0.0 or target <= 0.0:
+        raise ValueError(f"Expected drop > 0 and target > 0, got drop={drop}, target={target}")
+
+    ret = close.pct_change()
+    signal = np.zeros(len(close))
+    entry_level = np.nan  # Close at entry, NaN when flat
+    for i, (c, r) in enumerate(zip(close.to_numpy(), ret.to_numpy(), strict=True)):
+        if np.isnan(entry_level):
+            if r < -drop:
+                entry_level = c
+        elif c >= entry_level * (1.0 + target):
+            entry_level = np.nan
+        signal[i] = 0.0 if np.isnan(entry_level) else 1.0
+
+    return pd.Series(signal, index=close.index).where(ret.notna().cummax())
+
+
 def latch(enter: pd.Series, leave: pd.Series) -> pd.Series:
     """ 1 from each date where enter is True up to the next date where leave is True (excluded), else 0.
         enter wins when both are True. """
