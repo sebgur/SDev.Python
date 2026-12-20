@@ -36,13 +36,12 @@ close = df['Close']
 
 # Signal: z-score against the rolling OU fit, filtered on the half-life
 ou = mr.rolling_mean_reversion_params(close, window)
-zscore = (close - ou['MR Level']) / ou['Stationary SD']
-zscore = zscore.where(ou['Half Life'] <= max_half_life)
+zscore = ou['Z-Score'].where(ou['Half Life'] <= max_half_life)
 signal = signals.zscore_band(zscore, entry, exit, long_only)
 
 # Backtest
 bt = engine.run_backtest(close, signal, rf, commission, initial_capital)
-bt = bt.join(ou).assign(ZScore=zscore)
+bt = bt.join(ou)
 
 # Output
 output_path.mkdir(parents=True, exist_ok=True)
@@ -52,7 +51,7 @@ metrics.print_summary(metrics.summary(bt), f"Backtest Results ({ticker})")
 fig, (ax_eq, ax_z) = plt.subplots(2, 1, figsize=(12, 8), sharex=True, height_ratios=[2, 1])
 title = f"{ticker} Backtest: OU z-score {entry}/{exit}, {window}D window"
 plotting.plot_equity(bt, "Mean Reversion Strategy", title, ax_eq)
-ax_z.plot(bt.index, bt['ZScore'], label="Z-score", linewidth=0.8)
+ax_z.plot(bt.index, bt['Z-Score'], label="Z-score", linewidth=0.8)
 ax_z.plot(bt.index, bt['Position'], label="Position", alpha=0.7)
 for level in (-entry, -exit, exit, entry):
     ax_z.axhline(level, color='grey', linestyle='--', linewidth=0.6)

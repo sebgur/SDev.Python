@@ -6,9 +6,10 @@ import statsmodels.api as sm
 def rolling_mean_reversion_params(s: pd.Series, window: int) -> pd.DataFrame:
     """ Rolling compute_mean_reversion_params without look-ahead: the row at date t regresses
         ds(u) = s(u) - s(u-1) on s(u-1) over the window dates u <= t (closed-form OLS).
-        Columns: MR Rate (b, per period), MR Level (-a/b), Half Life (-ln2/b, in periods) and
-        Stationary SD (stdev of the fitted AR(1) s(u) = a + (1+b) s(u-1) + e around its level).
-        Level, Half Life and Stationary SD are NaN where the fit is not stationary (b outside (-2, 0)) """
+        Columns: MR Rate (b, per period), MR Level (-a/b), Half Life (-ln2/b, in periods),
+        Stationary SD (stdev of the fitted AR(1) s(u) = a + (1+b) s(u-1) + e around its level) and
+        Z-Score ((s(t) - MR Level) / Stationary SD).
+        All but MR Rate are NaN where the fit is not stationary (b outside (-2, 0)) """
     x = s.shift(1)
     ds = s.diff()
     x_var = x.rolling(window).var()
@@ -16,9 +17,10 @@ def rolling_mean_reversion_params(s: pd.Series, window: int) -> pd.DataFrame:
     a = ds.rolling(window).mean() - b * x.rolling(window).mean()
     resid_var = (ds.rolling(window).var() - b * b * x_var) * (window - 1) / (window - 2)
     b_mr = b.where((b < 0.0) & (b > -2.0))
-    stat_var = resid_var / (1.0 - (1.0 + b_mr) ** 2)
-    return pd.DataFrame({'MR Rate': b, 'MR Level': -a / b_mr, 'Half Life': -np.log(2) / b_mr,
-                         'Stationary SD': np.sqrt(stat_var)}, index=s.index)
+    mr_level = -a / b_mr
+    stat_sd = np.sqrt(resid_var / (1.0 - (1.0 + b_mr) ** 2))
+    return pd.DataFrame({'MR Rate': b, 'MR Level': mr_level, 'Half Life': -np.log(2) / b_mr,
+                         'Stationary SD': stat_sd, 'Z-Score': (s - mr_level) / stat_sd}, index=s.index)
 
 
 class MeanRevertingTimeSeries:
@@ -87,12 +89,7 @@ def compute_mean_reversion_params(s):
     """ Estimate mean reversion by assuming the process to be of the form
         ds = lambda x (sbar - s(t-1))dt + sigma x dW(t) """
     # Check consistency of input data and rename column
-    s.name = 'Series'
-    # cols = s.columns
-    # if len(cols) != 1:
-    #     raise RuntimeError("Column number is unexpected: " + len(cols))
-
-    # s = s.rename(columns={cols[0]: 'Series'})
+    s = s.rename('Series')
 
     # Compute the diff and the shift the position by -1 to have ds(t) facing s(t-1)
     ds = s.diff().shift(-1)
@@ -116,10 +113,6 @@ def compute_mean_reversion_params(s):
     # See Clewlow and Strickland's energy derivatives pricing and risk management p28, 29
     # this is the proper way to do it, not using np.mean(basket) to compute the mean
     mr_level = -a / b
-
-    # We expect this is a positive number. This is just a convention that quantopian use.
-    if b > 0:
-        print('The series is not mean reverting')  # pragma: no cov
 
     # Modulo the Brownian noise, the proxe has the solution x(t) = x0 e^{-lambda t}
     # so the half-life is T1/2 = ln(2) / lambda. To obtain the half-life in number of days,

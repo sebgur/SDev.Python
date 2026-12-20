@@ -1,12 +1,10 @@
 import numpy as np
 import pandas as pd
 import pytest
-from sdevpy.timeseries.meanreversion import (
-    MeanRevertingTimeSeries,
-    compute_mean_reversion_params,
-    mr_expected_and_variance_change,
-    compute_sharpe_ratio,
+from sdevpy.timeseries.meanreversion import (MeanRevertingTimeSeries, compute_mean_reversion_params,
+    mr_expected_and_variance_change, compute_sharpe_ratio, rolling_mean_reversion_params
 )
+
 
 
 MR_LEVEL = 100.0
@@ -163,3 +161,60 @@ def test_mr_ts_zscores_time_series(mr_ts):
     expected = (mr_ts.time_series - mr_ts.get_mr_level()) / mr_ts.get_stdev()
     np.testing.assert_allclose(z.to_numpy(), expected.to_numpy(), rtol=1e-14)
     assert z.iloc[-1] == mr_ts.get_current_zscore()
+
+
+def test_compute_mr_params_keeps_input_name():
+    s = _make_ou_series().rename('Basket')
+    compute_mean_reversion_params(s)
+    assert s.name == 'Basket'
+
+
+@pytest.mark.parametrize("window", [20, 60, 250])
+def test_rolling_mr_params_last_window_matches_ols(window):
+    """ Last row = statsmodels OLS of compute_mean_reversion_params on the last window + 1 points """
+    s = _make_ou_series(kappa=20.0)
+    ref = compute_mean_reversion_params(s.iloc[-window - 1:])
+    last = rolling_mean_reversion_params(s, window).iloc[-1]
+    for key in ('MR Rate', 'MR Level', 'Half Life'):
+        assert last[key] == pytest.approx(ref[key], rel=1e-10)
+
+
+def test_rolling_mr_params_no_look_ahead():
+    s = _make_ou_series(kappa=20.0)
+    bumped = s.copy()
+    bumped.iloc[500:] += 10.0
+    res, res_bumped = rolling_mean_reversion_params(s, 60), rolling_mean_reversion_params(bumped, 60)
+    pd.testing.assert_frame_equal(res.iloc[:500], res_bumped.iloc[:500])
+    assert not np.isclose(res['MR Level'].iloc[500], res_bumped['MR Level'].iloc[500])
+
+
+def test_rolling_mr_params_warm_up():
+    res = rolling_mean_reversion_params(_make_ou_series(kappa=20.0), 60)
+    assert res.iloc[:60].isna().all().all()
+    assert res.iloc[60:].notna().all().all()
+
+
+def test_rolling_mr_params_recovers_ou():
+    """ AR(1) with b = -kappa dt and eps sd sigma: stationary sd = sigma / sqrt(1 - (1 + b)^2) """
+    kappa, sigma, sbar, dt = 50.0, 2.0, 100.0, 1.0 / 252.0
+    s = _make_ou_series(n=20_000, sbar=sbar, kappa=kappa, sigma_daily=sigma, seed=1)
+    last = rolling_mean_reversion_params(s, len(s) - 1).iloc[-1]
+    b = -kappa * dt
+    assert last['MR Rate'] == pytest.approx(b, rel=0.05)
+    assert last['MR Level'] == pytest.approx(sbar, abs=0.5)
+    assert last['Stationary SD'] == pytest.approx(sigma / np.sqrt(1.0 - (1.0 + b) ** 2), rel=0.03)
+
+
+def test_rolling_mr_params_not_mean_reverting_is_nan():
+    """ Exponential growth: b > 0, no level, half-life, SD or z-score """
+    s = pd.Series(100.0 * np.exp(0.01 * np.arange(200)))
+    res = rolling_mean_reversion_params(s, 60).iloc[60:]
+    assert (res['MR Rate'] > 0.0).all()
+    assert res.drop(columns='MR Rate').isna().all().all()
+
+
+def test_rolling_mr_params_zscore():
+    s = _make_ou_series(kappa=20.0)
+    res = rolling_mean_reversion_params(s, 60)
+    expected = (s - res['MR Level']) / res['Stationary SD']
+    np.testing.assert_allclose(res['Z-Score'], expected, rtol=1e-14, equal_nan=True)
