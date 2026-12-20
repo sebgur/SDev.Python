@@ -1,6 +1,6 @@
 ---
 name: qr
-description: Send recent quant research / backtesting learning content from this conversation to the qr-writer agent, which integrates it into the structured handbook claude/qr_notes.html (merging, editing, restructuring as needed). Optional argument = which reply to send, and/or editorial instructions. Run on demand only.
+description: Send recent quant research / backtesting learning content from this conversation to the qr-writer agent, which integrates it into the structured handbook claude/notes/qr_notes.html (merging, editing, restructuring as needed). Optional argument = which reply to send, and/or editorial instructions. Run on demand only.
 ---
 Send content from this conversation to the `qr-writer` agent (Agent tool, `subagent_type: qr-writer`).
 

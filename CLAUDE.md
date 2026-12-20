@@ -16,6 +16,14 @@ Put all scratch/temporary files (draft code, test scripts, outputs) in `claude/s
 project root, not in the system temp scratchpad. This folder is the one exception to the read-only rule
 above: Claude may create and edit `.py` files there. Refer to them with project-relative links.
 
+## Private notes
+`claude/notes/` is a link to a OneDrive folder shared across the user's machines, gitignored (never in GitHub).
+It holds the progress notes (`*_progress.md`, e.g. `backtesting_progress.md` for the strategy backtesting work),
+`known_bugs.md` and the qr notes. Read the relevant progress file at the start of related work and keep it updated.
+Put any new private notes there, not elsewhere in `claude/`. If the link is missing on a machine, say so and point to
+its setup (Mac: `ln -s ~/Library/CloudStorage/OneDrive-Personal/Work/sdevpy-notes claude/notes`; Windows:
+`mklink /J claude\notes "%USERPROFILE%\OneDrive\Work\sdevpy-notes"`).
+
 ## Memory
 Auto memory is not used. Durable preferences live in this file; when asked to remember something, add it here.
 
@@ -29,10 +37,10 @@ Auto memory is not used. Durable preferences live in this file; when asked to re
 - Don't fix them (Python is read-only) and don't write tests that pass around them. Pin each one with a test marked
   `@pytest.mark.xfail(strict=True, reason="...")` (add `raises=` when the failure is a specific exception), so it
   counts in the test-runner's xfailed total.
-- Log each one in `claude/known_bugs.md`: location (file:line, function), the bug, the suggested fix, and the xfail
+- Log each one in `claude/notes/known_bugs.md`: location (file:line, function), the bug, the suggested fix, and the xfail
   test. Data gaps that aren't code bugs go in its "Data gaps" section, without an xfail.
 - In the reply, point out the bug and give the fix as a suggestion (file, line, replacement).
-- When an xfail flips to XPASS (bug fixed), say so and remove its entry from `claude/known_bugs.md`.
+- When an xfail flips to XPASS (bug fixed), say so and remove its entry from `claude/notes/known_bugs.md`.
 
 ## Code Review Rules
 - Before reporting any issue, read the exact file and line number directly with the Read tool.

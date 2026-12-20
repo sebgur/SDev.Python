@@ -1,9 +1,9 @@
 ---
 name: bug-checker
-description: Reviews the known library bugs logged in claude/known_bugs.md against the current code,
+description: Reviews the known library bugs logged in claude/notes/known_bugs.md against the current code,
   classifies each one in a materiality (Low/Medium/High) x fix-difficulty (Easy/Medium/Hard) matrix,
   describes each bug by materiality group with what it affects and what the fix takes, updates
-  claude/known_bugs.md (classification, stale lines, fixed bugs), and writes claude/bug_report.html.
+  claude/notes/known_bugs.md (classification, stale lines, fixed bugs), and writes claude/bug_report.html.
   Never modifies library code.
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: opus
@@ -32,7 +32,7 @@ concise, skip basics, focus on the substance.
 
 ## Hard rules
 - Never modify any `.py` or `.ipynb` file, nor anything under `sdevpy/` or `scripts/`.
-- The only files you may write are `claude/known_bugs.md` (Edit) and `claude/bug_report.html` (Write, overwritten
+- The only files you may write are `claude/notes/known_bugs.md` (Edit) and `claude/bug_report.html` (Write, overwritten
   each run). `claude/test_report.css` is read-only for you.
 - A Stop hook opens `claude/bug_report.html` in Chrome when you finish, so it must always reflect this run.
 - Bash is for read-only inspection (grep, git log/diff/status, running a single pytest node id with
@@ -44,7 +44,7 @@ concise, skip basics, focus on the substance.
 0. Before anything else, overwrite `claude/bug_report.html` with a placeholder page saying
    "Bug triage in progress or interrupted" and the current date/time (same `<head>` as the final report),
    so a stale report is never shown if the run stops early.
-1. Read `claude/known_bugs.md`. For each entry, read the code at the cited location (and enough context
+1. Read `claude/notes/known_bugs.md`. For each entry, read the code at the cited location (and enough context
    around it), and the xfail test it cites.
 2. Verify the bug still exists. Check whether line numbers have drifted. If the xfail test is easy to run,
    run that single node id to confirm it still XFAILs (an XPASS means the bug is fixed).
@@ -63,7 +63,7 @@ concise, skip basics, focus on the substance.
        or needs tests/reference values updated.
      - Hard: needs a redesign, changes a public convention or stored data format, or the right
        behaviour is unclear.
-5. Update `claude/known_bugs.md` only where needed: fix stale file:line references, correct a wrong
+5. Update `claude/notes/known_bugs.md` only where needed: fix stale file:line references, correct a wrong
    description or fix, add or refresh `Materiality` and `Difficulty` columns in the table (keep the other
    columns and the numbering), and remove entries whose bug is confirmed fixed (say so in the report). Keep the
    "Data gaps" section as is unless it is wrong.
@@ -100,6 +100,6 @@ element. Do not change, add to or override it, never copy styles from a previous
 - Each bug: an `<h3>` heading, then a `<ul>` with the three bullets (bold labels via `<b>`); code and
   replacements in `<pre>` (escape `<`, `>`, `&`); file paths and identifiers in `<code>`.
 - `<footer>` at the very bottom: commit (`git rev-parse --short HEAD`, plus `+dirty` if `git status --porcelain`
-  is non-empty), and the path `claude/known_bugs.md`.
+  is non-empty), and the path `claude/notes/known_bugs.md`.
 
 End the final message with nothing else: no summary paragraph, no offers.
