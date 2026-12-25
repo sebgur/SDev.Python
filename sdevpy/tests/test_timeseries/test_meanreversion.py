@@ -1,10 +1,12 @@
 import numpy as np
 import pandas as pd
 import pytest
+import statsmodels.api as sm
+from statsmodels.tsa.adfvalues import mackinnonp
+from statsmodels.tsa.stattools import adfuller
 from sdevpy.timeseries.meanreversion import (MeanRevertingTimeSeries, compute_mean_reversion_params,
-    mr_expected_and_variance_change, compute_sharpe_ratio, rolling_mean_reversion_params
+    mr_expected_and_variance_change, compute_sharpe_ratio, rolling_mean_reversion_params, df_pvalue
 )
-
 
 
 MR_LEVEL = 100.0
@@ -54,8 +56,12 @@ def test_mr_compute_params_half_life_formula():
 def test_mr_compute_params_pvalues_in_unit_interval():
     s = _make_ou_series()
     res = compute_mean_reversion_params(s)
-    assert 0.0 < res['Const p-value'] < 1.0
-    assert 0.0 < res['Series p-value'] < 1.0
+    assert 0.0 < res['DF p-value'] < 1.0
+
+
+def test_mr_compute_params_too_short():
+    with pytest.raises(ValueError, match="at least 4 points"):
+        compute_mean_reversion_params(pd.Series([1.0, 2.0, 1.5]))
 
 
 def test_mr_ev_at_time_zero():
@@ -151,7 +157,6 @@ def test_mr_ts_current_zscore_formula(mr_ts):
 
 
 def test_mr_ts_pvalues_in_unit_interval(mr_ts):
-    assert 0.0 < mr_ts.get_const_pvalue() < 1.0
     assert 0.0 < mr_ts.get_series_pvalue() < 1.0
 
 
@@ -171,12 +176,36 @@ def test_compute_mr_params_keeps_input_name():
 
 @pytest.mark.parametrize("window", [20, 60, 250])
 def test_rolling_mr_params_last_window_matches_ols(window):
-    """ Last row = statsmodels OLS of compute_mean_reversion_params on the last window + 1 points """
+    """ Last row = statsmodels OLS of ds(u) on s(u-1) over the last window + 1 points """
     s = _make_ou_series(kappa=20.0)
-    ref = compute_mean_reversion_params(s.iloc[-window - 1:])
+    values = s.to_numpy()[-window - 1:]
+    reg = sm.OLS(np.diff(values), sm.add_constant(values[:-1])).fit()
+    a, b = reg.params
     last = rolling_mean_reversion_params(s, window).iloc[-1]
-    for key in ('MR Rate', 'MR Level', 'Half Life'):
-        assert last[key] == pytest.approx(ref[key], rel=1e-10)
+    assert last['MR Rate'] == pytest.approx(b, rel=1e-10)
+    assert last['MR Level'] == pytest.approx(-a / b, rel=1e-10)
+    assert last['Half Life'] == pytest.approx(-np.log(2) / b, rel=1e-10)
+    assert last['Stationary SD'] == pytest.approx(np.sqrt(reg.scale / (1.0 - (1.0 + b) ** 2)), rel=1e-10)
+
+
+@pytest.mark.parametrize("kappa", [0.0, 2.0, 20.0])
+@pytest.mark.parametrize("window", [20, 60, 250])
+def test_rolling_mr_params_df_matches_adfuller(window, kappa):
+    """ DF t-stat and p-value = statsmodels adfuller without lags, on several windows of a random
+        walk (kappa = 0), a slow and a fast OU """
+    s = _make_ou_series(kappa=kappa)
+    res = rolling_mean_reversion_params(s, window)
+    for end in range(window, len(s), 100):
+        ref = adfuller(s.iloc[end - window:end + 1], maxlag=0, regression='c', autolag=None, result_object=False)
+        assert res['DF t-stat'].iloc[end] == pytest.approx(ref[0], rel=1e-8, abs=1e-8)
+        assert res['DF p-value'].iloc[end] == pytest.approx(ref[1], rel=1e-8, abs=1e-12)
+
+
+@pytest.mark.parametrize("t_stat", [-20.0, -5.0, -2.86, -1.61, -1.6, 0.0, 2.0, 3.0])
+def test_df_pvalue_matches_mackinnon(t_stat):
+    """ Both branches of the MacKinnon surface and its two cut-offs """
+    p = df_pvalue(pd.Series([t_stat])).iloc[0]
+    assert p == pytest.approx(mackinnonp(t_stat, regression='c', N=1), rel=1e-12)
 
 
 def test_rolling_mr_params_no_look_ahead():

@@ -28,32 +28,34 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 </style>
 </head>
 <body>
-<div class="box green">
-<h1>Coverage: 99.8% (+0.0%) — 2572 passed, 0 failed, 0 skipped, <span class="xf">34 xfailed</span></h1>
-<p>2026-12-21 07:34:29 · TF tests excluded</p>
+<div class="box red">
+<h1>Coverage: 99.4% (<span class="neg">-0.4%</span>) — 2579 passed, 1 failed, 9 errors, 0 skipped, <span class="xf">34 xfailed</span></h1>
+<p>2026-12-25 09:28:34 · TF tests excluded</p>
 </div>
 <div class="box green">
-<h1>Runtime: 16.5 s</h1>
-<p>Previous: 20.3 s · Change: -18.5% · Expected for current test count: 20.3 s</p>
+<h1>Runtime: 16.0 s</h1>
+<p>Previous: 16.5 s · Change: -3.1% · Expected for current test count: 16.6 s</p>
 </div>
 
 <h2>Comparison with previous run</h2>
 <table>
-<tr><th>Metric</th><th>Previous (21-Dec 07:30)</th><th>Current (21-Dec 07:34)</th><th>Change</th></tr>
-<tr><td>tests</td><td>2606</td><td>2606</td><td>0</td></tr>
-<tr><td>passed</td><td>2571</td><td>2572</td><td>+1</td></tr>
-<tr><td>failed</td><td>1</td><td>0</td><td>-1</td></tr>
-<tr><td>errors</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><th>Metric</th><th>Previous (21-Dec 07:34)</th><th>Current (25-Dec 09:28)</th><th>Change</th></tr>
+<tr><td>tests</td><td>2606</td><td>2623</td><td>+17</td></tr>
+<tr><td>passed</td><td>2572</td><td>2579</td><td>+7</td></tr>
+<tr><td>failed</td><td>0</td><td>1</td><td class="cr">+1</td></tr>
+<tr><td>errors</td><td>0</td><td>9</td><td class="cr">+9</td></tr>
 <tr><td>skipped</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>xfailed</td><td>34</td><td>34</td><td>0</td></tr>
-<tr><td>statements</td><td>10328</td><td>10328</td><td>0</td></tr>
-<tr><td>untested lines</td><td>24</td><td>24</td><td>0</td></tr>
-<tr><td>coverage %</td><td>99.77</td><td>99.77</td><td class="cg">+0.00</td></tr>
+<tr><td>statements</td><td>10328</td><td>10319</td><td>-9</td></tr>
+<tr><td>untested lines</td><td>24</td><td>64</td><td>+40</td></tr>
+<tr><td>coverage %</td><td>99.77</td><td>99.38</td><td class="ca">-0.39</td></tr>
 </table>
 
 <h2>Top 10 files by untested lines</h2>
 <table>
 <tr><th>File</th><th>Total Lines</th><th>Untested</th><th>Coverage %</th></tr>
+<tr><td>sdevpy/timeseries/fxbasket.py</td><td>85</td><td>25</td><td class="ca">70.6</td></tr>
+<tr><td>sdevpy/timeseries/meanreversion.py</td><td>78</td><td>15</td><td class="cg">80.8</td></tr>
 <tr><td>sdevpy/backtesting/signals.py</td><td>35</td><td>13</td><td class="ca">62.9</td></tr>
 <tr><td>sdevpy/calibration/rates/yieldcurve.py</td><td>154</td><td>2</td><td class="cg">98.7</td></tr>
 <tr><td>sdevpy/volatility/impliedvol/models/cubicvol.py</td><td>135</td><td>2</td><td class="cg">98.5</td></tr>
@@ -62,27 +64,25 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 <tr><td>sdevpy/market/fixings.py</td><td>66</td><td>1</td><td class="cg">98.5</td></tr>
 <tr><td>sdevpy/market/fx/fxvoldata.py</td><td>62</td><td>1</td><td class="cg">98.4</td></tr>
 <tr><td>sdevpy/volatility/impliedvol/models/logmix.py</td><td>356</td><td>1</td><td class="cg">99.7</td></tr>
-<tr><td>sdevpy/volatility/impliedvol/models/vsvi.py</td><td>88</td><td>1</td><td class="cg">98.9</td></tr>
-<tr><td>sdevpy/analytics/americantree.py</td><td>15</td><td>0</td><td class="cg">100.0</td></tr>
 </table>
 
 <h2>Expected failures (xfail)</h2>
 <table>
 <tr><th>Test</th><th>Reason</th></tr>
 <tr><td class="ca">sdevpy.tests.test_analytics.test_schadner::test_schadner_accepts_list_strikes</td><td>Bug #23: implied_vol_schadner compares strike &gt;= fwd before converting inputs to arrays</td></tr>
-<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_nodes_are_the_dividend_yields</td><td>'yield' mode stores log(S * DF / F) / t = q - 2r instead of the dividend yield q, and rebuilds with S * DF instead of S / DF: pillars round-trip, but interpolation/extrapolation act on q - 2r(t)</td></tr>
-<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_extrapolation_with_sloped_rates</td><td>'yield' mode stores log(S * DF / F) / t = q - 2r instead of the dividend yield q, and rebuilds with S * DF instead of S / DF: pillars round-trip, but interpolation/extrapolation act on q - 2r(t)</td></tr>
-<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_single_pillar_is_a_flat_dividend_yield</td><td>In 'yield' mode the interpolation has one node per pillar (no t=0 node, unlike 'forward' mode), and every interpolator needs at least two nodes: a single-pillar curve cannot be calibrated</td></tr>
+<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_nodes_are_the_dividend_yields</td><td>&#x27;yield&#x27; mode stores log(S * DF / F) / t = q - 2r instead of the dividend yield q, and rebuilds with S * DF instead of S / DF: pillars round-trip, but interpolation/extrapolation act on q - 2r(t)</td></tr>
+<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_extrapolation_with_sloped_rates</td><td>&#x27;yield&#x27; mode stores log(S * DF / F) / t = q - 2r instead of the dividend yield q, and rebuilds with S * DF instead of S / DF: pillars round-trip, but interpolation/extrapolation act on q - 2r(t)</td></tr>
+<tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_single_pillar_is_a_flat_dividend_yield</td><td>In &#x27;yield&#x27; mode the interpolation has one node per pillar (no t=0 node, unlike &#x27;forward&#x27; mode), and every interpolator needs at least two nodes: a single-pillar curve cannot be calibrated</td></tr>
 <tr><td class="ca">sdevpy.tests.test_calibration.test_yieldcurve::test_set_data_unsorted_past_date_raises</td><td>Bug #24: set_data checks dates[0] &lt;= valdate before sorting the pillars</td></tr>
 <tr><td class="ca">sdevpy.tests.test_calibration.test_yieldcurve::test_single_pillar_zerorate_curve_is_flat[linear]</td><td>Bug #25: a single-pillar zero-rate curve needs 2 interpolation nodes</td></tr>
 <tr><td class="ca">sdevpy.tests.test_calibration.test_yieldcurve::test_single_pillar_zerorate_curve_is_flat[cubicspline]</td><td>Bug #25: a single-pillar zero-rate curve needs 2 interpolation nodes</td></tr>
-<tr><td class="ca">sdevpy.tests.test_llms.test_gpt::test_save_and_load_model_str_path</td><td>Annotated path: str|Path, but save/load use path / '...' and path.mkdir(), so a str path fails</td></tr>
+<tr><td class="ca">sdevpy.tests.test_llms.test_gpt::test_save_and_load_model_str_path</td><td>Annotated path: str|Path, but save/load use path / &#x27;...&#x27; and path.mkdir(), so a str path fails</td></tr>
 <tr><td class="ca">sdevpy.tests.test_llms.test_gpt::test_next_token_top_k_batch</td><td>top_k threshold min_val has shape (batch,) and is compared to logits (batch, vocab) without [:, None], so batches &gt; 1 fail to broadcast</td></tr>
-<tr><td class="ca">sdevpy.tests.test_llms.test_llms::test_transformers_unload_resets_to_unloaded_state</td><td>unload() does 'del self.model' / 'del self.tokenizer' instead of resetting them to None: afterwards underlying_model() and a second unload() raise AttributeError</td></tr>
-<tr><td class="ca">sdevpy.tests.test_machinelearning.test_mlpytorch::test_step_decay_fractional_steps_per_epoch</td><td>steps_per_epoch = n_samples / batch_size is fractional (3.125 instead of the 4 batches DataLoader produces), so StepLR's last_epoch % step_size only hits 0 at step 25</td></tr>
+<tr><td class="ca">sdevpy.tests.test_llms.test_llms::test_transformers_unload_resets_to_unloaded_state</td><td>unload() does &#x27;del self.model&#x27; / &#x27;del self.tokenizer&#x27; instead of resetting them to None: afterwards underlying_model() and a second unload() raise AttributeError</td></tr>
+<tr><td class="ca">sdevpy.tests.test_machinelearning.test_mlpytorch::test_step_decay_fractional_steps_per_epoch</td><td>steps_per_epoch = n_samples / batch_size is fractional (3.125 instead of the 4 batches DataLoader produces), so StepLR&#x27;s last_epoch % step_size only hits 0 at step 25</td></tr>
 <tr><td class="ca">sdevpy.tests.test_machinelearning.test_mlpytorch::test_sample_testing_retrain</td><td>sample_test() overwrites self.x_test/y_test with their scaled tensors at epoch 0, so a second train() call scales the test set a second time</td></tr>
 <tr><td class="ca">sdevpy.tests.test_market.test_eqforwarddata::test_dump_integer_forwards</td><td>Bug #28: dump_data writes np.int64 forwards, which json cannot serialize</td></tr>
-<tr><td class="ca">sdevpy.tests.test_market.test_eqvoldata::test_load_without_strike_input_type</td><td>eqvoldata_from_file passes strike_input_type=None when the key is missing, so the constructor's default is bypassed and None.lower() raises</td></tr>
+<tr><td class="ca">sdevpy.tests.test_market.test_eqvoldata::test_load_without_strike_input_type</td><td>eqvoldata_from_file passes strike_input_type=None when the key is missing, so the constructor&#x27;s default is bypassed and None.lower() raises</td></tr>
 <tr><td class="ca">sdevpy.tests.test_market.test_fixings::test_add_fixing_with_check</td><td>add_fixing passes check to data_file, and calls check_fixings without the folder</td></tr>
 <tr><td class="ca">sdevpy.tests.test_market.test_marketdata::test_clear_keeps_overrides</td><td>Bug #29: MarketDataSet.clear() on a bumped dataset also drops its overrides</td></tr>
 <tr><td class="ca">sdevpy.tests.test_maths.test_interpolation::test_linear_unsorted_nodes_raise</td><td>LinearInterpolator only rejects duplicate x values: an unsorted x_grid goes to np.interp, which silently returns wrong values</td></tr>
@@ -105,8 +105,44 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[5]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
 </table>
 
+<h2>Failure 1: MeanRevertingTimeSeries still reads the removed keys (9 errors)</h2>
+<ul><li>tests/test_timeseries/test_fxbasket.py::test_coint_diagnostics_end_to_end</li><li>tests/test_timeseries/test_fxbasket.py::test_coint_diagnostics_trade_direction</li><li>tests/test_timeseries/test_fxbasket.py::test_coint_diagnostics_verbose</li><li>tests/test_timeseries/test_meanreversion.py::test_mr_ts_rate_negative</li><li>tests/test_timeseries/test_meanreversion.py::test_mr_ts_current_level_is_last_value</li><li>tests/test_timeseries/test_meanreversion.py::test_mr_ts_get_level_at_t</li><li>tests/test_timeseries/test_meanreversion.py::test_mr_ts_current_zscore_formula</li><li>tests/test_timeseries/test_meanreversion.py::test_mr_ts_pvalues_in_unit_interval</li><li>tests/test_timeseries/test_meanreversion.py::test_mr_ts_zscores_time_series</li></ul>
+<p><b>Cause</b> (library, cleanup partly applied): compute_mean_reversion_params now returns 'DF p-value', but the constructor still reads 'Const p-value' and 'Series p-value': KeyError on every construction.</p>
+<p><b>Where</b>: sdevpy/timeseries/meanreversion.py:96-97</p>
+<p><b>Fix</b> - current:</p>
+<pre>        self.const_pvalue = res[&#x27;Const p-value&#x27;]
+        self.series_pvalue = res[&#x27;Series p-value&#x27;]</pre>
+<p>Replacement:</p>
+<pre>        self.series_pvalue = res[&#x27;DF p-value&#x27;]</pre>
+<p>Do these together, or the errors only move on:</p>
+<ul>
+<li>meanreversion.py:117-119: delete get_const_pvalue</li>
+<li>fxbasket.py:91: delete the const_pvalue line; 107-108: replace both prints with the line below</li>
+<li>test_meanreversion.py:156: delete the get_const_pvalue assert</li>
+<li>test_fxbasket.py:170: replace 'Const p-value = ', 'Series p-value = ' with 'DF p-value = '; line 39 (mock) becomes dead</li>
+</ul>
+<pre>        print(&#x27;DF p-value = &#x27; + str(series_pvalue))</pre>
+
+<h2>Failure 2: tests/test_timeseries/test_meanreversion.py::test_mr_compute_params_pvalues_in_unit_interval</h2>
+<p><b>Cause</b> (outdated test): asserts on the two keys removed on purpose.</p>
+<p><b>Where</b>: sdevpy/tests/test_timeseries/test_meanreversion.py:59-60</p>
+<p><b>Fix</b> - current:</p>
+<pre>    assert 0.0 &lt; res[&#x27;Const p-value&#x27;] &lt; 1.0
+    assert 0.0 &lt; res[&#x27;Series p-value&#x27;] &lt; 1.0</pre>
+<p>Replacement:</p>
+<pre>    assert 0.0 &lt; res[&#x27;DF p-value&#x27;] &lt; 1.0</pre>
+<p><b>Choices</b>: the replacement above keeps the test. The reference copy instead drops it and adds test_mr_compute_params_too_short, which covers the new ValueError. Recommendation: keep the first and add the second.</p>
+
+<h2>Cleanup status</h2>
+<ul>
+<li>In place: new compute_mean_reversion_params wrapper (meanreversion.py:146-152); adfuller and MacKinnon tests (passing).</li>
+<li>Missing: the edits under Failures 1 and 2; new tests test_mr_compute_params_too_short and test_compute_mr_params_is_full_sample_fit; NaN z-score guard in fxbasket.coint_diagnostics.</li>
+<li>Passing but now circular: test_rolling_mr_params_last_window_matches_ols (test_meanreversion.py:178) takes its reference from compute_mean_reversion_params, which now calls the function under test. It needs the direct sm.OLS reference from the reference copy.</li>
+<li>Not covered by a test: examples/timeseries/ex_meanreversion.py:57 still reads 'Series p-value' and will raise KeyError.</li>
+</ul>
+
 <footer>
-<p>Commit: 3062aa2+dirty · Machine: Sebastiens-Mac-mini</p>
+<p>Commit: 33f2973+dirty · Machine: Sebastiens-Mac-mini</p>
 <pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre>
 </footer>
 </body>

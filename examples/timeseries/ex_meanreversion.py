@@ -9,10 +9,6 @@ import matplotlib.pyplot as plt  # noqa
 from sdevpy.timeseries.meanreversion import compute_mean_reversion_params, rolling_mean_reversion_params
 
 
-##################### TODO ########################################################################
-# Why are the p-values different in both tests?
-
-
 #### Simulate a mean-reverting series ####
 n_days = 252 * 10
 s0 = 119
@@ -54,7 +50,7 @@ mr_res1 = compute_mean_reversion_params(s)
 mr_rate1 = mr_res1['MR Rate']
 mr_level1 = mr_res1['MR Level']
 hl1 = mr_res1['Half Life']
-p1 = mr_res1['Series p-value']
+p1 = mr_res1['DF p-value']
 
 print("Estimate MR-Method(2): rolling_mean_reversion_params")
 mr_res2 = rolling_mean_reversion_params(s, len(s) - 1).iloc[-1]
@@ -81,7 +77,6 @@ print(f"Half Life(2): {hl2:,.6f}")
 print()
 print(f"p-value(1): {p1:.3e}")
 print(f"p-value(2): {p2:.3e}")
-
 
 
 #### Show Kendall bias in rolling window

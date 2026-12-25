@@ -36,7 +36,6 @@ def _make_mr_mock(zscore):
     m.get_current_level.return_value = 0.02
     m.get_current_zscore.return_value = zscore
     m.get_stdev.return_value = 0.003
-    m.get_const_pvalue.return_value = 0.01
     m.get_series_pvalue.return_value = 0.02
     return m
 
@@ -167,7 +166,7 @@ def test_coint_diagnostics_verbose(fx_diagnostics, capsys):
     out = capsys.readouterr().out
     for line in ('Pass trace test (5%) = True', 'Pass eigen test (10%) = True',
                  f"Half life = {round(res['Half life'], 3)}", f"Current zscore = {round(res['Current zscore'], 3)}",
-                 f"RSI 14 = {round(res['RSI 14'], 3)}", 'Const p-value = ', 'Series p-value = ', 'MR rate = '):
+                 f"RSI 14 = {round(res['RSI 14'], 3)}", 'DF p-value = ', 'MR rate = '):
         assert line in out
     assert 'r<=1' in out and 'trace' in out and 'eigen' in out  # trace_stats / eigen_stats tables printed
     assert 'JPYUSD Curncy' in out  # position table
@@ -224,3 +223,8 @@ def test_create_position_integer_weights():
     np.testing.assert_allclose(res_int['market convention notional'], res_flt['market convention notional'],
                                rtol=1e-15)
     assert usd_int == pytest.approx(usd_flt, abs=1e-14)
+
+
+def test_coint_diagnostics_not_mean_reverting_raises(diag_inputs):
+    with pytest.raises(ValueError, match="not mean reverting"):
+        _run_diagnostics(diag_inputs, zscore=np.nan)

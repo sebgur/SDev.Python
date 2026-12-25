@@ -1,6 +1,4 @@
-""" Fiting and testing of mean reverting processes.
-
-    The process s(t) is defined by
+""" Fiting and testing of mean reverting processes. The process s(t) is defined by
         ds(t) = kappa x (bigl - s(t-1))dt + sigma x dW(t)
     where bigl is the long term mean and kappa is the mean reversion speed
 
@@ -30,16 +28,15 @@
 """
 import numpy as np
 import pandas as pd
-import statsmodels.api as sm
 from scipy.stats import norm
 
 
 ############ TODO #################################################################################
 # Clarify notations in rolling_mean vs latex doc
-# Unify notations in compute_mean_reversion_params()
 # Return dict instead of DataFrame? dataclass?
 # Can we put them in one single function and simply pass a method argument to choose the method?
 # What's the relation to Dickey-Fuller and Adjusted Dickey-Fuller?
+
 
 # MacKinnon (1994) p-value surface, DF test with constant, one series (statsmodels.tsa.adfvalues)
 _DF_C_SMALLP = (2.1659, 1.4412, 0.038269)
@@ -93,8 +90,8 @@ class MeanRevertingTimeSeries:
         self.mr_level =  res['MR Level']
 
         # Check accuracy of the OLS estimate. The smaller the value, the more accurate the result.
-        self.const_pvalue = res['Const p-value']
-        self.series_pvalue = res['Series p-value']
+        # self.const_pvalue = res['Const p-value']
+        self.series_pvalue = res['DF p-value']
 
         self.stdev = np.std(self.time_series)
 
@@ -114,9 +111,9 @@ class MeanRevertingTimeSeries:
         """ Get mean reversion level """
         return self.mr_level
 
-    def get_const_pvalue(self):
-        """ Get const p-value """
-        return self.const_pvalue
+    # def get_const_pvalue(self):
+    #     """ Get const p-value """
+    #     return self.const_pvalue
 
     def get_series_pvalue(self):
         """ Get series p-value """
@@ -143,48 +140,57 @@ class MeanRevertingTimeSeries:
         return self.z_score_ts.iloc[-1]
 
 
-def compute_mean_reversion_params(s):
-    """ Estimate mean reversion by assuming the process to be of the form
-        ds = lambda x (sbar - s(t-1))dt + sigma x dW(t) """
-    # Check consistency of input data and rename column
-    s = s.rename('Series')
+def compute_mean_reversion_params(s: pd.Series) -> dict[str, float]:
+    """ Fit of the whole series: last row of rolling_mean_reversion_params on a window covering all
+        the data. Same keys, same NaN rule (b outside (-2, 0)). Z-Score is that of the last point """
+    if len(s) < 4:
+        raise ValueError(f"Expected at least 4 points to fit a mean reversion, got {len(s)}")
 
-    # Compute the diff and the shift the position by -1 to have ds(t) facing s(t-1)
-    ds = s.diff().shift(-1)
+    return rolling_mean_reversion_params(s, len(s) - 1).iloc[-1].to_dict()
 
-    # Skip the last element which is NA
-    ds = ds.iloc[:-1]
 
-    # Skip the last element of the original series as it's not used
-    s = s.iloc[:-1]
+# def compute_mean_reversion_params(s):
+#     """ Estimate mean reversion by assuming the process to be of the form
+#         ds = lambda x (sbar - s(t-1))dt + sigma x dW(t) """
+#     # Check consistency of input data and rename column
+#     s = s.rename('Series')
 
-    # Perform regression: dS(t) = a + b * S(t-1)
-    s_const = sm.add_constant(s)
-    reg = sm.OLS(ds, s_const).fit()
+#     # Compute the diff and the shift the position by -1 to have ds(t) facing s(t-1)
+#     ds = s.diff().shift(-1)
 
-    # If we assume ds(t) = lambda (sbar - s(t-1))dt + sigma dW(t), then
-    # a = lambda * S_bar * dt
-    # b = -lambda * dt
-    a = reg.params['const']
-    b = reg.params['Series']
+#     # Skip the last element which is NA
+#     ds = ds.iloc[:-1]
 
-    # See Clewlow and Strickland's energy derivatives pricing and risk management p28, 29
-    # this is the proper way to do it, not using np.mean(basket) to compute the mean
-    mr_level = -a / b
+#     # Skip the last element of the original series as it's not used
+#     s = s.iloc[:-1]
 
-    # Modulo the Brownian noise, the proxe has the solution x(t) = x0 e^{-lambda t}
-    # so the half-life is T1/2 = ln(2) / lambda. To obtain the half-life in number of days,
-    # we need to do T1/2 / dt, which is -ln(2) / b.
-    half_life = -np.log(2) / b # This is a number of days i.e. a number of dt
+#     # Perform regression: dS(t) = a + b * S(t-1)
+#     s_const = sm.add_constant(s)
+#     reg = sm.OLS(ds, s_const).fit()
 
-    # This is -lambda * dt, where dt depends on the data freq. If daily, dt = 1/365.
-    # To use this later, all we need is to put the number of days rather than year fraction
-    # and we don't need to put the minus sign
-    # e.g. 5 days -> exp(mean_rev_rate_in_days * 5) NOT exp(mean_rev_rate_in_days * 5/365)
-    mr_rate = b
+#     # If we assume ds(t) = lambda (sbar - s(t-1))dt + sigma dW(t), then
+#     # a = lambda * S_bar * dt
+#     # b = -lambda * dt
+#     a = reg.params['const']
+#     b = reg.params['Series']
 
-    return {'Half Life': half_life, 'MR Rate': mr_rate, 'MR Level': mr_level,
-            'Const p-value': reg.pvalues['const'], 'Series p-value': reg.pvalues['Series']}
+#     # See Clewlow and Strickland's energy derivatives pricing and risk management p28, 29
+#     # this is the proper way to do it, not using np.mean(basket) to compute the mean
+#     mr_level = -a / b
+
+#     # Modulo the Brownian noise, the proxe has the solution x(t) = x0 e^{-lambda t}
+#     # so the half-life is T1/2 = ln(2) / lambda. To obtain the half-life in number of days,
+#     # we need to do T1/2 / dt, which is -ln(2) / b.
+#     half_life = -np.log(2) / b # This is a number of days i.e. a number of dt
+
+#     # This is -lambda * dt, where dt depends on the data freq. If daily, dt = 1/365.
+#     # To use this later, all we need is to put the number of days rather than year fraction
+#     # and we don't need to put the minus sign
+#     # e.g. 5 days -> exp(mean_rev_rate_in_days * 5) NOT exp(mean_rev_rate_in_days * 5/365)
+#     mr_rate = b
+
+#     return {'Half Life': half_life, 'MR Rate': mr_rate, 'MR Level': mr_level,
+#             'Const p-value': reg.pvalues['const'], 'Series p-value': reg.pvalues['Series']}
 
 
 def mr_expected_and_variance_change(mr_level, mr_rate, time, current_level, normal_vol):
