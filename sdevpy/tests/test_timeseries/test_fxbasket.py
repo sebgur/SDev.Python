@@ -1,10 +1,11 @@
 import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 import numpy as np
 import pandas as pd
 from statsmodels.tsa.vector_ar.vecm import coint_johansen
 from sdevpy.timeseries.cointegration import johansen_test, norm_1st_eigvec
 from sdevpy.timeseries.fxbasket import coint_diagnostics, create_position, is_inverted_quote_bbg
+from sdevpy.timeseries.meanreversion import compute_mean_reversion_params
 from sdevpy.tests.test_timeseries.test_cointegration import make_cointegrated
 
 
@@ -28,16 +29,9 @@ def diag_inputs():
 
 # ── coint_diagnostics ─────────────────────────────────────────────────────────
 
-def _make_mr_mock(zscore):
-    m = MagicMock()
-    m.get_mr_level.return_value = 0.01
-    m.get_mr_rate.return_value = 0.5
-    m.get_half_life.return_value = 15.0
-    m.get_current_level.return_value = 0.02
-    m.get_current_zscore.return_value = zscore
-    m.get_stdev.return_value = 0.003
-    m.get_series_pvalue.return_value = 0.02
-    return m
+def _make_mr_fit(zscore):
+    return {'MR Rate': -0.05, 'MR Level': 0.01, 'Half Life': 15.0, 'Stationary SD': 0.003,
+            'Z-Score': zscore, 'DF t-stat': -3.0, 'DF p-value': 0.02}
 
 
 def _make_position_df(notionals):
@@ -53,7 +47,7 @@ def _run_diagnostics(diag_inputs, zscore, notionals=None, **kwargs):
     df, test = diag_inputs
     position_df = _make_position_df(notionals)
 
-    with patch(f"{_MOD}.mr.MeanRevertingTimeSeries", return_value=_make_mr_mock(zscore)), \
+    with patch(f"{_MOD}.mr.compute_mean_reversion_params", return_value=_make_mr_fit(zscore)), \
          patch(f"{_MOD}.tst.last_daily_hist_normal_vol", return_value=0.002), \
          patch(f"{_MOD}.mr.compute_sharpe_ratio", return_value={'Sharpe Ratio': 1.5}), \
          patch(f"{_MOD}.create_position", return_value=(position_df, 50000.0)), \
@@ -144,6 +138,10 @@ def test_coint_diagnostics_end_to_end(fx_diagnostics):
     assert res['PX_LAST'] == [round(df.iloc[-1, 0], 4), round(1 / df.iloc[-1, 1], 4)]  # JPY flipped to USDJPY
     assert res['Half life'] > 0 and res['Series stdev'] > 0
     assert res['1mio 1SD in USD'] == pytest.approx(1e6 * res['Series stdev'], rel=1e-15)
+
+    fit = compute_mean_reversion_params(res['Johansen Series'])
+    assert res['Series stdev'] == fit['Stationary SD']
+    assert res['Current zscore'] == fit['Z-Score']
     assert 0.0 <= res['RSI 14'] <= 100.0
     for key in ('Trace (5%)', 'Eigen (5%)', 'Trace (10%)', 'Eigen (10%)'):
         assert res[key] is test[key.lower()]

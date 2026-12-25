@@ -78,68 +78,6 @@ def rolling_mean_reversion_params(s: pd.Series, window: int) -> pd.DataFrame:
                          'DF t-stat': df_tstat, 'DF p-value': df_pvalue(df_tstat)}, index=s.index)
 
 
-class MeanRevertingTimeSeries:
-    def __init__(self, time_series):
-        self.time_series = time_series
-
-        # Compute mean reversion statistics
-        res = compute_mean_reversion_params(self.time_series)
-
-        self.half_life = res['Half Life']
-        self.mr_rate = res['MR Rate']
-        self.mr_level =  res['MR Level']
-
-        # Check accuracy of the OLS estimate. The smaller the value, the more accurate the result.
-        # self.const_pvalue = res['Const p-value']
-        self.series_pvalue = res['DF p-value']
-
-        self.stdev = np.std(self.time_series)
-
-        # Compute z score
-        self.z_score_ts = (self.time_series - self.mr_level) / self.stdev
-        self.z_score_ts = self.z_score_ts.rename('z score')
-
-    def get_half_life(self):
-        """ Get half-life """
-        return self.half_life
-
-    def get_mr_rate(self):
-        """ Get mean reversion rate """
-        return self.mr_rate
-
-    def get_mr_level(self):
-        """ Get mean reversion level """
-        return self.mr_level
-
-    # def get_const_pvalue(self):
-    #     """ Get const p-value """
-    #     return self.const_pvalue
-
-    def get_series_pvalue(self):
-        """ Get series p-value """
-        return self.series_pvalue
-
-    def get_level_at_t(self, date):
-        """ Get level at t """
-        return self.time_series.loc[date]
-
-    def get_current_level(self):
-        """ Get current level """
-        return self.time_series.iloc[-1]
-
-    def get_stdev(self):
-        """ Get standard deviation """
-        return self.stdev
-
-    def get_zscores_time_series(self):
-        """ Get time series z-scores """
-        return self.z_score_ts
-
-    def get_current_zscore(self):
-        """ Get current z-score """
-        return self.z_score_ts.iloc[-1]
-
-
 def compute_mean_reversion_params(s: pd.Series) -> dict[str, float]:
     """ Fit of the whole series: last row of rolling_mean_reversion_params on a window covering all
         the data. Same keys, same NaN rule (b outside (-2, 0)). Z-Score is that of the last point """
@@ -147,50 +85,6 @@ def compute_mean_reversion_params(s: pd.Series) -> dict[str, float]:
         raise ValueError(f"Expected at least 4 points to fit a mean reversion, got {len(s)}")
 
     return rolling_mean_reversion_params(s, len(s) - 1).iloc[-1].to_dict()
-
-
-# def compute_mean_reversion_params(s):
-#     """ Estimate mean reversion by assuming the process to be of the form
-#         ds = lambda x (sbar - s(t-1))dt + sigma x dW(t) """
-#     # Check consistency of input data and rename column
-#     s = s.rename('Series')
-
-#     # Compute the diff and the shift the position by -1 to have ds(t) facing s(t-1)
-#     ds = s.diff().shift(-1)
-
-#     # Skip the last element which is NA
-#     ds = ds.iloc[:-1]
-
-#     # Skip the last element of the original series as it's not used
-#     s = s.iloc[:-1]
-
-#     # Perform regression: dS(t) = a + b * S(t-1)
-#     s_const = sm.add_constant(s)
-#     reg = sm.OLS(ds, s_const).fit()
-
-#     # If we assume ds(t) = lambda (sbar - s(t-1))dt + sigma dW(t), then
-#     # a = lambda * S_bar * dt
-#     # b = -lambda * dt
-#     a = reg.params['const']
-#     b = reg.params['Series']
-
-#     # See Clewlow and Strickland's energy derivatives pricing and risk management p28, 29
-#     # this is the proper way to do it, not using np.mean(basket) to compute the mean
-#     mr_level = -a / b
-
-#     # Modulo the Brownian noise, the proxe has the solution x(t) = x0 e^{-lambda t}
-#     # so the half-life is T1/2 = ln(2) / lambda. To obtain the half-life in number of days,
-#     # we need to do T1/2 / dt, which is -ln(2) / b.
-#     half_life = -np.log(2) / b # This is a number of days i.e. a number of dt
-
-#     # This is -lambda * dt, where dt depends on the data freq. If daily, dt = 1/365.
-#     # To use this later, all we need is to put the number of days rather than year fraction
-#     # and we don't need to put the minus sign
-#     # e.g. 5 days -> exp(mean_rev_rate_in_days * 5) NOT exp(mean_rev_rate_in_days * 5/365)
-#     mr_rate = b
-
-#     return {'Half Life': half_life, 'MR Rate': mr_rate, 'MR Level': mr_level,
-#             'Const p-value': reg.pvalues['const'], 'Series p-value': reg.pvalues['Series']}
 
 
 def mr_expected_and_variance_change(mr_level, mr_rate, time, current_level, normal_vol):

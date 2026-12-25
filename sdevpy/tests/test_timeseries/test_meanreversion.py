@@ -4,9 +4,8 @@ import pytest
 import statsmodels.api as sm
 from statsmodels.tsa.adfvalues import mackinnonp
 from statsmodels.tsa.stattools import adfuller
-from sdevpy.timeseries.meanreversion import (MeanRevertingTimeSeries, compute_mean_reversion_params,
-    mr_expected_and_variance_change, compute_sharpe_ratio, rolling_mean_reversion_params, df_pvalue
-)
+from sdevpy.timeseries.meanreversion import (compute_mean_reversion_params, mr_expected_and_variance_change,
+    compute_sharpe_ratio, rolling_mean_reversion_params, df_pvalue)
 
 
 MR_LEVEL = 100.0
@@ -127,45 +126,11 @@ def test_mr_sharpe_sd_consistent_with_variance():
     assert np.isclose(res['Return SD'], np.sqrt(vardx))
 
 
-@pytest.fixture(scope='module')
-def mr_ts():
-    return MeanRevertingTimeSeries(_make_ou_series(sbar=100.0))
-
-
-def test_mr_ts_rate_negative(mr_ts):
-    assert mr_ts.get_mr_rate() < 0.0
-
-
-def test_mr_ts_current_level_is_last_value(mr_ts):
-    s = _make_ou_series(sbar=100.0)
-    obj = MeanRevertingTimeSeries(s)
-    assert np.isclose(obj.get_current_level(), s.iloc[-1])
-
-
-def test_mr_ts_get_level_at_t(mr_ts):
-    s = _make_ou_series(sbar=100.0)
-    obj = MeanRevertingTimeSeries(s)
-    idx = s.index[10]
-    assert np.isclose(obj.get_level_at_t(idx), s.iloc[10])
-
-
-def test_mr_ts_current_zscore_formula(mr_ts):
-    s = _make_ou_series(sbar=100.0)
-    obj = MeanRevertingTimeSeries(s)
-    expected = (s.iloc[-1] - obj.get_mr_level()) / obj.get_stdev()
-    assert np.isclose(obj.get_current_zscore(), expected)
-
-
-def test_mr_ts_pvalues_in_unit_interval(mr_ts):
-    assert 0.0 < mr_ts.get_series_pvalue() < 1.0
-
-
-def test_mr_ts_zscores_time_series(mr_ts):
-    z = mr_ts.get_zscores_time_series()
-    assert z.name == 'z score'
-    expected = (mr_ts.time_series - mr_ts.get_mr_level()) / mr_ts.get_stdev()
-    np.testing.assert_allclose(z.to_numpy(), expected.to_numpy(), rtol=1e-14)
-    assert z.iloc[-1] == mr_ts.get_current_zscore()
+def test_compute_mr_params_zscore_of_last_point():
+    s = _make_ou_series()
+    res = compute_mean_reversion_params(s)
+    expected = (s.iloc[-1] - res['MR Level']) / res['Stationary SD']
+    assert res['Z-Score'] == pytest.approx(expected, rel=1e-14)
 
 
 def test_compute_mr_params_keeps_input_name():

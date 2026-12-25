@@ -62,27 +62,23 @@ def coint_diagnostics(test: dict, df_data: pd.DataFrame, verbose: bool=True, det
     # Compute the Johansen dot product series with the estimated weights
     johansen_basket = tst.weighted_series(df_data, weights)
 
-    # Compute the mean reversion time series statistics
-    mr_ts = mr.MeanRevertingTimeSeries(johansen_basket)
-    mr_level = mr_ts.get_mr_level()
-    mr_rate = mr_ts.get_mr_rate()
-    time_in_days = mr_ts.get_half_life()
-    current_level = mr_ts.get_current_level()
+    # Fit the mean reversion on the whole basket series
+    mr_fit = mr.compute_mean_reversion_params(johansen_basket)
+    mr_level, mr_rate, half_life = mr_fit['MR Level'], mr_fit['MR Rate'], mr_fit['Half Life']
+    series_stdev = mr_fit['Stationary SD']
+    current_zscore = mr_fit['Z-Score']
+    current_level = johansen_basket.iloc[-1]
     daily_hist_normal_vol = tst.last_daily_hist_normal_vol(johansen_basket)
-    current_zscore = mr_ts.get_current_zscore()
 
     if np.isnan(current_zscore):
         raise ValueError("Basket is not mean reverting: no level or z-score to trade on")
 
     direction = -1 if current_zscore > 0 else 1  # Mean reversion: sell the basket when rich, else buy
 
-    res_sharpe = mr.compute_sharpe_ratio(mr_level, mr_rate, time_in_days, current_level,
+    res_sharpe = mr.compute_sharpe_ratio(mr_level, mr_rate, half_life, current_level,
                                          daily_hist_normal_vol, direction)
 
     sharpe_ratio_half_life = res_sharpe['Sharpe Ratio']
-
-    half_life = mr_ts.get_half_life()
-    series_stdev = mr_ts.get_stdev()
 
     position_df, usd_amount = create_position(df_data, weights)
 
@@ -92,8 +88,6 @@ def coint_diagnostics(test: dict, df_data: pd.DataFrame, verbose: bool=True, det
     rsi_14 = RSIIndicator(johansen_basket, 14).rsi().iloc[-1]
 
     if verbose:
-        # const_pvalue = round(mr_ts.get_const_pvalue(), 8)
-        series_pvalue = round(mr_ts.get_series_pvalue(), 8)
         print(' -------------------------------------------------------')
         print(position_df)
         print('USD_amount = ' + str(round(usd_amount, 4)))
@@ -108,8 +102,7 @@ def coint_diagnostics(test: dict, df_data: pd.DataFrame, verbose: bool=True, det
         print(coint.eigen_stats(series_johansen))
         print(' -------------------------------------------------------')
         print('Half life = ' + str(round(half_life, 3)))
-        # print('Const p-value = ' + str(const_pvalue))
-        print('DF p-value = ' + str(series_pvalue))
+        print('DF p-value = ' + str(round(mr_fit['DF p-value'], 8)))
         print('Current zscore = ' + str(round(current_zscore, 3)))
         print('SD Sharpe Ratio = ' + str(round(sharpe_ratio_half_life, 3)))
         print('RSI 14 = ' + str(round(rsi_14, 3)))
@@ -117,7 +110,7 @@ def coint_diagnostics(test: dict, df_data: pd.DataFrame, verbose: bool=True, det
         print('1mio 1SD in USD = ' + str(round(1e6 * series_stdev, 0)))
         print('Series stdev = ' + str(series_stdev))
         print('MR level = ' + str(mr_level))
-        print('MR rate = ' + str(mr_ts.get_mr_rate()))
+        print('MR rate = ' + str(mr_rate))
 
     rounded_weights = [round(w, 8) for w in weights]
 
