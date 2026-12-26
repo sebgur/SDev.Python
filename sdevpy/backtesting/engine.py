@@ -54,3 +54,37 @@ def run_backtest(close: pd.Series, signal: pd.Series, rf: float|pd.Series=0.0, c
     df['Strategy_Equity'] = initial_capital * (1.0 + df['Strategy_Return'].fillna(0.0)).cumprod()
     df['Drawdown'] = metrics.drawdown(df['Strategy_Equity'])
     return df
+
+
+def run_units_backtest(prices: pd.DataFrame, units: pd.DataFrame, rf: float|pd.Series=0.0, commission: float=0.0,
+                       initial_capital: float=1.0, yearly_days: int=252, start=None, end=None) -> pd.DataFrame:
+    """ Backtest of units held in several assets (columns of prices and units). units[t] is decided and traded
+        at the close of t. Equity = cash + value of the holdings; trades and commissions are paid from cash, which
+        earns rf (also on short sale proceeds, no borrow fee). start, end: evaluation window, both included.
+        Returns per-date columns: Strategy_Equity, Strategy_Return, drf, Drawdown, Cash, Gross, Net, Traded """
+    prices, units = prices.loc[start:end], units.loc[start:end]
+    if prices.empty:
+        raise ValueError(f"No dates in the evaluation window [{start}, {end}]")
+
+    if not (prices.index.equals(units.index) and prices.columns.equals(units.columns)):
+        raise ValueError("Prices and units have different dates or assets")
+
+    if prices.isna().any(axis=None) or units.isna().any(axis=None):
+        raise ValueError(f"Prices or units undefined in the evaluation window from {prices.index[0]}")
+
+    trades = units.diff().fillna(units)  # Inception: from cash into units[start]
+    traded = (trades.abs() * prices).sum(axis=1)
+    flow = -(trades * prices).sum(axis=1) - commission * traded
+
+    # Cash[t] = Cash[t-1] * (1 + drf[t]) + flow[t], solved in units of the money market account
+    df = pd.DataFrame({'drf': daily_rate(rf, yearly_days)}, index=prices.index)
+    growth = (1.0 + df['drf']).cumprod()
+    growth = growth / growth.iloc[0]
+    df['Cash'] = growth * (initial_capital + (flow / growth).cumsum())
+    df['Net'] = (units * prices).sum(axis=1)
+    df['Gross'] = (units.abs() * prices).sum(axis=1)
+    df['Traded'] = traded
+    df['Strategy_Equity'] = df['Cash'] + df['Net']
+    df['Strategy_Return'] = df['Strategy_Equity'].pct_change()
+    df['Drawdown'] = metrics.drawdown(df['Strategy_Equity'])
+    return df

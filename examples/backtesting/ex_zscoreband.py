@@ -19,13 +19,13 @@ root_path = Path.home() / "temp" / "sdevpy"
 output_path = root_path / "backtesting"
 use_file_data = True
 ticker = "AAPL"
-start_date, end_date = "2020-01-01", "2025-01-01"  # Data, including the warm-up
+start_date, end_date = "2017-01-01", "2025-01-01"  # Data, including the warm-up
 eval_start = "2020-04-01"  # Evaluation from there to end_date, after the warm-up
 commission = 0.001  # 0.1% fee per unit of traded notional
 initial_capital = 10_000.0
 rf = 1.5 / 100  # Risk-free rate earned on cash
-window = 40  # Days in the rolling OU fit
-max_half_life = 20  # Days, slower fits are not traded
+window = 250  # Days in the rolling OU fit
+max_half_life = 60  # Days, slower fits are not traded
 entry, exit = 2.0, 0.5  # Z-score bands
 long_only = False
 
