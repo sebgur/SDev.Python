@@ -42,15 +42,7 @@ def test_mr_compute_params_half_life_is_positive():
 def test_mr_compute_params_half_life_formula():
     s = _make_ou_series()
     res = compute_mean_reversion_params(s)
-    assert np.isclose(res['Half Life'], -np.log(2) / res['MR Rate'])
-
-
-# def test_mr_compute_params_level_close_to_true_mean():
-#     # With 5 years of daily data the OLS estimate should be within 2 units of true mean 100
-#     s = _make_ou_series(sbar=100.0)
-#     res = compute_mean_reversion_params(s)
-#     assert abs(res['MR Level'] - 100.0) < 2.0
-
+    assert np.isclose((1.0 + res['MR Rate']) ** res['Half Life'], 0.5)
 
 def test_mr_compute_params_pvalues_in_unit_interval():
     s = _make_ou_series()
@@ -149,7 +141,7 @@ def test_rolling_mr_params_last_window_matches_ols(window):
     last = rolling_mean_reversion_params(s, window).iloc[-1]
     assert last['MR Rate'] == pytest.approx(b, rel=1e-10)
     assert last['MR Level'] == pytest.approx(-a / b, rel=1e-10)
-    assert last['Half Life'] == pytest.approx(-np.log(2) / b, rel=1e-10)
+    assert last['Half Life'] == pytest.approx(-np.log(2) / np.log(1.0 + b), rel=1e-10)
     assert last['Stationary SD'] == pytest.approx(np.sqrt(reg.scale / (1.0 - (1.0 + b) ** 2)), rel=1e-10)
 
 
@@ -220,3 +212,14 @@ def test_rolling_mr_params_zscore():
 def test_mr_sharpe_rejects_invalid_direction(direction):
     with pytest.raises(ValueError, match="Expected direction"):
         compute_sharpe_ratio(MR_LEVEL, MR_RATE, 5, 90.0, NORMAL_VOL, direction)
+
+
+@pytest.mark.parametrize("mr_rate", [-0.008, -0.142, -0.9])
+def test_mr_ev_matches_ar1_recursion(mr_rate):
+    """ Expected change and variance after n steps of s(u) - L = (1 + b) (s(u-1) - L) + eps """
+    dev, var = -10.0, 0.0
+    for _ in range(5):
+        dev, var = (1.0 + mr_rate) * dev, (1.0 + mr_rate) ** 2 * var + NORMAL_VOL**2
+    edx, vardx = mr_expected_and_variance_change(MR_LEVEL, mr_rate, 5, 90.0, NORMAL_VOL)
+    assert edx == pytest.approx(dev + 10.0, rel=1e-12)
+    assert vardx == pytest.approx(var, rel=1e-12)

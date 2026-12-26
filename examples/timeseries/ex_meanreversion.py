@@ -96,7 +96,7 @@ paths = {'OU': (pd.Series(dev) + big_l, b_true), 'Random walk': (s0 + pd.Series(
 windows = [40, 60, 125, 250, 500, 1000, 2500]
 
 print()
-print(f"Kendall bias, true OU half-life: {-np.log(2) / b_true:.1f} days")
+print(f"Kendall bias, true OU half-life: {-np.log(2) / np.log(1.0 + b_true):.1f} days")
 mean_rates = {}
 for name, (path, b_ref) in paths.items():
     rows = []
