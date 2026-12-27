@@ -172,3 +172,103 @@ def test_window_empty_raises():
     close = _series([100.0] * 5)
     with pytest.raises(ValueError, match="No dates in the evaluation window"):
         engine.run_backtest(close, _series([1.0] * 5), start='2025-01-01')
+
+
+
+
+######### run_units_backtest ######################################################################
+def _random_book(n_assets, n_dates=60):
+    """ Random prices and units (long, short and flat), changing every 5 dates """
+    rng = np.random.default_rng(4)
+    index, names = pd.bdate_range('2024-01-01', periods=n_dates), list('ABC')[:n_assets]
+    prices = 50.0 * np.exp(np.cumsum(rng.normal(0.0, 0.02, (n_dates, n_assets)), axis=0))
+    units = np.repeat(rng.integers(-3, 4, (n_dates // 5, n_assets)), 5, axis=0).astype(float)
+    return pd.DataFrame(prices, index, names), pd.DataFrame(units, index, names)
+
+
+def test_units_by_hand():
+    """ Long 2 A, short 4 B at the 2nd close: P&L 2 x 1 + 4 x 1 = 6, then -4 x 2 = -8. Commission 1% of
+        the 42 traded on entry and of the 48 traded on exit """
+    prices = pd.DataFrame({'A': _series([10.0, 11.0, 12.0, 12.0]), 'B': _series([5.0, 5.0, 4.0, 6.0])})
+    units = pd.DataFrame({'A': _series([0.0, 2.0, 2.0, 0.0]), 'B': _series([0.0, -4.0, -4.0, 0.0])})
+    bt = engine.run_units_backtest(prices, units, commission=0.01, initial_capital=100.0)
+    np.testing.assert_allclose(bt['Strategy_Equity'], [100.0, 99.58, 105.58, 97.10], rtol=1e-14)
+    np.testing.assert_allclose(bt['Traded'], [0.0, 42.0, 0.0, 48.0], rtol=1e-15)
+    np.testing.assert_allclose(bt['Gross'], [0.0, 42.0, 40.0, 0.0], rtol=1e-15)
+    np.testing.assert_allclose(bt['Net'], [0.0, 2.0, 8.0, 0.0], rtol=1e-15)
+    np.testing.assert_allclose(bt['Cash'], [100.0, 97.58, 97.58, 97.10], rtol=1e-14)
+
+
+@pytest.mark.parametrize('n_assets', [2, 3])
+def test_units_cash_recursion(n_assets):
+    """ Same as rolling the cash account date by date, with time-dependent rate and commission """
+    prices, units = _random_book(n_assets)
+    rf = pd.Series(np.linspace(0.0, 0.05, len(prices)), index=prices.index)
+    bt = engine.run_units_backtest(prices, units, rf, 0.001, 1000.0)
+    drf, cash, held, expected = engine.daily_rate(rf), 1000.0, np.zeros(n_assets), []
+    for i in range(len(prices)):
+        price, trade = prices.iloc[i].to_numpy(), units.iloc[i].to_numpy() - held
+        interest = cash * drf.iloc[i] if i > 0 else 0.0
+        cash += interest - trade @ price - 0.001 * np.abs(trade) @ price
+        held = units.iloc[i].to_numpy()
+        expected.append(cash + held @ price)
+
+    np.testing.assert_allclose(bt['Strategy_Equity'], expected, rtol=1e-12)
+    pd.testing.assert_series_equal(bt['Strategy_Return'], bt['Strategy_Equity'].pct_change(), check_names=False)
+    pd.testing.assert_series_equal(bt['Drawdown'], metrics.drawdown(bt['Strategy_Equity']), check_names=False)
+
+
+def test_units_match_run_backtest():
+    """ Long / flat on one asset, all the equity invested at each entry: same as run_backtest. Not true for
+        shorts: run_backtest keeps the exposure at -1 x equity every day, here the units are constant """
+    prices, _ = _random_book(2)
+    close = prices['A']
+    signal = pd.Series(np.repeat([0.0, 1.0, 0.0, 1.0], 15), index=close.index)
+    ref = engine.run_backtest(close, signal, 0.03, initial_capital=100.0)
+    entries = signal != signal.shift(1)
+    units = signal * (ref['Strategy_Equity'] / close).where(entries).ffill()
+    bt = engine.run_units_backtest(close.to_frame(), units.to_frame('A'), 0.03, initial_capital=100.0)
+    np.testing.assert_allclose(bt['Strategy_Equity'], ref['Strategy_Equity'], rtol=1e-13)
+
+
+def test_units_cash_earns_risk_free():
+    """ No holdings: the capital grows at the rate from the 2nd date on """
+    prices, units = _random_book(2, 5)
+    bt = engine.run_units_backtest(prices, 0.0 * units, 0.04, initial_capital=10.0)
+    drf = engine.daily_rate(0.04)
+    np.testing.assert_allclose(bt['Strategy_Equity'], 10.0 * (1.0 + drf) ** np.arange(5), rtol=1e-14)
+    assert np.isnan(bt['Strategy_Return'].iloc[0])
+
+
+def test_units_inception_trade():
+    """ In cash before start: trades into units[start] at that close and pays the commission there """
+    prices = pd.DataFrame({'A': _series([80.0, 100.0, 110.0]), 'B': _series([40.0, 50.0, 50.0])})
+    units = pd.DataFrame({'A': _series([1.0] * 3), 'B': _series([-1.0] * 3)})
+    bt = engine.run_units_backtest(prices, units, commission=0.01, initial_capital=100.0, start=prices.index[1])
+    pd.testing.assert_index_equal(bt.index, prices.index[1:])
+    np.testing.assert_allclose(bt['Traded'], [150.0, 0.0], rtol=1e-15)
+    np.testing.assert_allclose(bt['Strategy_Equity'], [98.5, 108.5], rtol=1e-14)
+
+
+def test_units_window_is_backtest_of_the_slice():
+    prices, units = _random_book(3)
+    start, end = prices.index[12], prices.index[40]
+    bt = engine.run_units_backtest(prices, units, 0.02, 0.001, 1000.0, start=start, end=end)
+    ref = engine.run_units_backtest(prices[start:end], units[start:end], 0.02, 0.001, 1000.0)
+    pd.testing.assert_frame_equal(bt, ref)
+    assert bt.index[0] == start and bt.index[-1] == end
+
+
+def test_units_raises():
+    prices, units = _random_book(2, 5)
+    with pytest.raises(ValueError, match="No dates in the evaluation window"):
+        engine.run_units_backtest(prices, units, start='2025-01-01')
+    with pytest.raises(ValueError, match="different dates or assets"):
+        engine.run_units_backtest(prices, units.iloc[1:])
+    with pytest.raises(ValueError, match="different dates or assets"):
+        engine.run_units_backtest(prices, units[['B', 'A']])
+    for undefined in (prices, units):
+        saved, undefined.iloc[2, 1] = undefined.iloc[2, 1], np.nan
+        with pytest.raises(ValueError, match="undefined in the evaluation window from 2024-01-01"):
+            engine.run_units_backtest(prices, units)
+        undefined.iloc[2, 1] = saved
