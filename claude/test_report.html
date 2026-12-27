@@ -21,27 +21,19 @@ pre{background:#161b22;border:1px solid #30363d;padding:6px 10px;white-space:pre
 .neg{background:#0d1117;color:#f85149;padding:0 6px;font-weight:600}
 footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 </style></head><body>
-<div class="box green"><h1>Coverage: 99.8% (+0.0%) — 2602 passed, 0 failed, 0 skipped, <span class="xf">34 xfailed</span></h1>
-<p>27-Dec 11:49 2026 · TF tests excluded</p></div>
-<div class="box amber"><h1>Runtime: 20.3 s</h1>
-<p>Previous: 16.3 s · Change: +24.3% · Expected for 2636 tests: 16.4 s</p>
-<p>Unexplained: none of the 5 slowest tests is in the backtesting test files changed in this working copy.</p>
-<table><tr><th>Slowest tests</th><th>s</th></tr>
-<tr><td>sdevpy.tests.test_llms.test_gpt::test_gpt_training</td><td>5.43</td></tr>
-<tr><td>sdevpy.tests.test_volatility.test_fxvolcalib::test_calibrate_batch_in_processes</td><td>1.34</td></tr>
-<tr><td>sdevpy.tests.test_volatility.test_localvol_calib::test_calibrate_lv_bysections</td><td>0.68</td></tr>
-<tr><td>sdevpy.tests.test_volatility.test_localvol_calib::test_calibrate_lv_bysections_sol_as_init_and_history</td><td>0.54</td></tr>
-<tr><td>sdevpy.tests.test_volatility.test_fxvolcalib::test_report_structure</td><td>0.36</td></tr>
-</table></div>
+<div class="box green"><h1>Coverage: 99.8% (+0.0%) — 2603 passed, 0 failed, 0 skipped, <span class="xf">34 xfailed</span></h1>
+<p>27-Dec-2026 14:07 · TF tests excluded</p></div>
+<div class="box green"><h1>Runtime: 16.2 s</h1>
+<p>Previous: 16.4 s · Change: -1.2% · Expected for 2637 tests: 16.4 s</p></div>
 <h2>Comparison with previous run</h2>
-<table><tr><th></th><th>Previous (26-Dec 12:26)</th><th>Current (27-Dec 11:49)</th><th>Change</th></tr>
-<tr><td>Tests</td><td>2623</td><td>2636</td><td>+13</td></tr>
-<tr><td>Passed</td><td>2589</td><td>2602</td><td>+13</td></tr>
+<table><tr><th></th><th>Previous (27-Dec 12:43)</th><th>Current (27-Dec 14:07)</th><th>Change</th></tr>
+<tr><td>Tests</td><td>2637</td><td>2637</td><td>+0</td></tr>
+<tr><td>Passed</td><td>2603</td><td>2603</td><td>+0</td></tr>
 <tr><td>Failed</td><td>0</td><td>0</td><td>+0</td></tr>
 <tr><td>Errors</td><td>0</td><td>0</td><td>+0</td></tr>
 <tr><td>Skipped</td><td>0</td><td>0</td><td>+0</td></tr>
 <tr><td>Xfailed</td><td>34</td><td>34</td><td>+0</td></tr>
-<tr><td>Statements</td><td>10284</td><td>10312</td><td>+28</td></tr>
+<tr><td>Statements</td><td>10318</td><td>10281</td><td>-37</td></tr>
 <tr><td>Untested lines</td><td>24</td><td>24</td><td>+0</td></tr>
 <tr><td>Coverage %</td><td>99.77</td><td>99.77</td><td class="cg">+0.00</td></tr></table>
 <h2>Top 10 files by untested lines</h2>
@@ -94,5 +86,5 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[3]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[5]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
 </table>
-<footer>Commit e43e660+dirty · Sebastiens-Mac-mini<pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre></footer>
+<footer>Commit 398c3e5+dirty · Sebastiens-Mac-mini<pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre></footer>
 </body></html>
