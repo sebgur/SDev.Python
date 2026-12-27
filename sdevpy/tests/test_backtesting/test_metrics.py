@@ -71,3 +71,18 @@ def test_print_summary(bt, capsys):
     assert lines['Exposure'] == "50.00%"
     assert lines['Trades'] == "2"
     assert lines['Strategy Sharpe'].count('.') == 1 and len(lines['Strategy Sharpe'].split('.')[1]) == 4
+
+
+def test_summary_without_benchmark():
+    """ Units backtest: holdings after the 2nd and 3rd closes, so 2 of the 3 periods are invested """
+    prices = pd.DataFrame({'A': _series([10.0, 11.0, 12.0, 12.0]), 'B': _series([5.0, 5.0, 4.0, 6.0])})
+    units = pd.DataFrame({'A': _series([0.0, 2.0, 2.0, 0.0]), 'B': _series([0.0, -4.0, -4.0, 0.0])})
+    bt = engine.run_units_backtest(prices, units, 0.0, 0.01, 100.0)
+    stats = metrics.summary(bt)
+    assert list(stats) == ['Final Equity', 'Strategy Return', 'Strategy Sharpe', 'Max Drawdown', 'Exposure', 'Trades']
+    assert stats['Final Equity'] == pytest.approx(97.10, rel=1e-14)
+    assert stats['Strategy Return'] == pytest.approx(-0.029, rel=1e-12)
+    assert stats['Strategy Sharpe'] == pytest.approx(metrics.annualized_sharpe(bt['Strategy_Return']), rel=1e-14)
+    assert stats['Max Drawdown'] == pytest.approx(97.10 / 105.58 - 1.0, rel=1e-12)
+    assert stats['Exposure'] == pytest.approx(2.0 / 3.0)
+    assert stats['Trades'] == 2

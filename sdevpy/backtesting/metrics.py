@@ -14,19 +14,27 @@ def drawdown(equity: pd.Series) -> pd.Series:
 
 
 def summary(bt: pd.DataFrame, yearly_days: int=252) -> dict:
-    """ Headline metrics of a run_backtest result """
+    """ Headline metrics of a run_backtest or run_units_backtest result. The benchmark metrics are
+        left out if bt has no benchmark. Returns are measured from the equity at the close of the first
+        date, so after the commission of a trade on that date in run_units_backtest """
     def total(equity):
         return equity.iloc[-1] / equity.iloc[0] - 1.0
 
-    position = bt['Position'][bt['Market_Return'].notna()]  # Periods with a return: all dates but the first
-    return {'Final Equity': bt['Strategy_Equity'].iloc[-1],
-            'Strategy Return': total(bt['Strategy_Equity']),
-            'Benchmark Return': total(bt['Benchmark_Equity']),
-            'Strategy Sharpe': annualized_sharpe(bt['Strategy_Return'], bt['drf'], yearly_days),
-            'Benchmark Sharpe': annualized_sharpe(bt['Market_Return'], bt['drf'], yearly_days),
-            'Max Drawdown': bt['Drawdown'].min(),
-            'Exposure': (position != 0.0).mean(),  # Fraction of days invested
-            'Trades': int((bt['Trades'] > 0.0).sum())}  # Position changes
+    if 'Position' in bt:  # run_backtest: held over the period ending on each date
+        held, traded = bt['Position'].iloc[1:], bt['Trades']
+    else:  # run_units_backtest: Gross is after the trades of each date, so held over the next period
+        held, traded = bt['Gross'].iloc[:-1], bt['Traded']
+
+    stats = {'Final Equity': bt['Strategy_Equity'].iloc[-1],
+             'Strategy Return': total(bt['Strategy_Equity']),
+             'Strategy Sharpe': annualized_sharpe(bt['Strategy_Return'], bt['drf'], yearly_days),
+             'Max Drawdown': bt['Drawdown'].min(),
+             'Exposure': (held != 0.0).mean(),  # Fraction of periods invested
+             'Trades': int((traded > 0.0).sum())}  # Dates with a trade
+    if 'Benchmark_Equity' in bt:
+        stats['Benchmark Return'] = total(bt['Benchmark_Equity'])
+        stats['Benchmark Sharpe'] = annualized_sharpe(bt['Market_Return'], bt['drf'], yearly_days)
+    return stats
 
 
 def print_summary(stats: dict, title: str="Backtest Results") -> None:
