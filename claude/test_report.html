@@ -1,7 +1,4 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>sdevpy test report</title>
-<style>
-body{background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;max-width:1000px;margin:16px auto;padding:0 1em;font-size:16px}
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>sdevpy test report</title><style>body{background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;max-width:1000px;margin:16px auto;padding:0 1em;font-size:16px}
 a{color:#58a6ff}
 .box{padding:8px 14px;margin:0;border-radius:0;color:#0d1117}
 .box h1{margin:0;font-size:1.2em}
@@ -22,21 +19,19 @@ pre{background:#161b22;border:1px solid #30363d;padding:6px 10px;white-space:pre
 .neg{background:#0d1117;color:#f85149;padding:0 6px;font-weight:600}
 footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 </style></head><body>
-<div class="box green"><h1>Coverage: 99.8% (+0.0%) — 2606 passed, 0 failed, 0 skipped, <span class="xf">34 xfailed</span></h1>
-<p>27-Dec-2026 15:37 · TF tests excluded</p></div>
-<div class="box green"><h1>Runtime: 16.0 s</h1>
-<p>Previous: 16.2 s (-1.0%) · expected for 2640 tests: 16.2 s</p></div>
+<div class="box green"><h1>Coverage: 99.8% (-0.0%) — 2592 passed, 0 failed, 0 skipped, <span class="xf">34 xfailed</span></h1><p>27-Dec-2026 15:51 · TF tests excluded</p></div>
+<div class="box green"><h1>Runtime: 16.1 s</h1><p>Previous: 16.0 s (+0.6%) · Expected for current test count: 15.9 s</p></div>
 <h2>Comparison with previous run</h2>
-<table><tr><th></th><th>Previous (27-Dec 14:50)</th><th>Current (27-Dec 15:37)</th><th>Change</th></tr>
-<tr><td>Tests</td><td>2640</td><td>2640</td><td>+0</td></tr>
-<tr><td>Passed</td><td>2606</td><td>2606</td><td>+0</td></tr>
+<table><tr><th></th><th>Previous (27-Dec 15:37)</th><th>Current (27-Dec 15:51)</th><th>Change</th></tr>
+<tr><td>Tests</td><td>2640</td><td>2626</td><td>-14</td></tr>
+<tr><td>Passed</td><td>2606</td><td>2592</td><td>-14</td></tr>
 <tr><td>Failed</td><td>0</td><td>0</td><td>+0</td></tr>
 <tr><td>Errors</td><td>0</td><td>0</td><td>+0</td></tr>
 <tr><td>Skipped</td><td>0</td><td>0</td><td>+0</td></tr>
 <tr><td>xfailed</td><td>34</td><td>34</td><td>+0</td></tr>
-<tr><td>Statements</td><td>10272</td><td>10272</td><td>+0</td></tr>
+<tr><td>Statements</td><td>10272</td><td>10204</td><td>-68</td></tr>
 <tr><td>Untested lines</td><td>24</td><td>24</td><td>+0</td></tr>
-<tr><td>Coverage %</td><td>99.77</td><td>99.77</td><td class="cg">+0.00</td></tr></table>
+<tr><td>Coverage %</td><td>99.77</td><td>99.76</td><td class="cg">-0.01</td></tr></table>
 <h2>Top 10 files by untested lines</h2><table><tr><th>File</th><th>Total Lines</th><th>Untested</th><th>Coverage %</th></tr>
 <tr><td>sdevpy/backtesting/signals.py</td><td>35</td><td>13</td><td class="ca">62.9%</td></tr>
 <tr><td>sdevpy/calibration/rates/yieldcurve.py</td><td>154</td><td>2</td><td class="cg">98.7%</td></tr>
@@ -48,8 +43,7 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 <tr><td>sdevpy/volatility/impliedvol/models/logmix.py</td><td>356</td><td>1</td><td class="cg">99.7%</td></tr>
 <tr><td>sdevpy/volatility/impliedvol/models/vsvi.py</td><td>88</td><td>1</td><td class="cg">98.9%</td></tr>
 <tr><td>sdevpy/analytics/americantree.py</td><td>15</td><td>0</td><td class="cg">100.0%</td></tr>
-</table>
-<h2>Expected failures (xfail)</h2><table><tr><th>Test</th><th>Reason</th></tr>
+</table><h2>Expected failures (xfail)</h2><table><tr><th>Test</th><th>Reason</th></tr>
 <tr><td class="ca">sdevpy.tests.test_analytics.test_schadner::test_schadner_accepts_list_strikes</td><td>Bug #23: implied_vol_schadner compares strike &gt;= fwd before converting inputs to arrays</td></tr>
 <tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_nodes_are_the_dividend_yields</td><td>&#x27;yield&#x27; mode stores log(S * DF / F) / t = q - 2r instead of the dividend yield q, and rebuilds with S * DF instead of S / DF: pillars round-trip, but interpolation/extrapolation act on q - 2r(t)</td></tr>
 <tr><td class="ca">sdevpy.tests.test_calibration.test_eqforward::test_yield_extrapolation_with_sloped_rates</td><td>&#x27;yield&#x27; mode stores log(S * DF / F) / t = q - 2r instead of the dividend yield q, and rebuilds with S * DF instead of S / DF: pillars round-trip, but interpolation/extrapolation act on q - 2r(t)</td></tr>
@@ -84,5 +78,4 @@ footer{margin-top:12px;color:#8b949e;font-size:0.85em}
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[2]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[3]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
 <tr><td class="ca">sdevpy.tests.test_volatility.test_optionsurface.TestPlotTransformSurface::test_other_expiry_counts[5]</td><td>plot_transform_surface indexes axs[i, j] and strikes[k] over the full grid: with 2 expiries subplots returns a 1-D axes array, with an odd number the last cell overruns the data. Needs squeeze=False and skipping k &gt;= num_charts</td></tr>
-</table>
-<footer>Commit 9941182+dirty · Sebastiens-Mac-mini<pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre></footer></body></html>
+</table><footer>Commit ec9267e+dirty · Sebastiens-Mac-mini<pre>COVERAGE_FILE=claude/scratch/test_runner/.coverage python -m pytest sdevpy/tests -q -ra --tb=short -p no:cacheprovider --cov=sdevpy --cov-report=json:claude/scratch/test_runner/coverage.json --junitxml=claude/scratch/test_runner/junit.xml</pre></footer></body></html>
