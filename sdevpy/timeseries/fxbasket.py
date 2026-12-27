@@ -2,7 +2,6 @@
     diagnostics report of a Johansen basket """
 import numpy as np
 import pandas as pd
-from ta.momentum import RSIIndicator
 from sdevpy.conventions import fxconventions
 from sdevpy.timeseries import cointegration as coint
 from sdevpy.timeseries import meanreversion as mr
@@ -50,81 +49,60 @@ def create_position(df_data, weights):
     return res_df, usd_amount
 
 
-def coint_diagnostics(test: dict, df_data: pd.DataFrame, verbose: bool=True, det_order: int=0,
-                      k_ar_diff: int=1) -> dict:
-    """ Compute the diagnostics of a basket fom Johansen's test results """
-    bool_trace_5pct = test['trace (5%)']
-    bool_trace_10pct = test['trace (10%)']
-    bool_eigen_5pct = test['eigen (5%)']
-    bool_eigen_10pct = test['eigen (10%)']
+def coint_diagnostics(test: dict, df_data: pd.DataFrame, verbose: bool=True) -> dict:
+    """ Diagnostics of an FX basket from johansen_test results: state of the basket, and the trade towards
+        its mean in market convention notionals """
     weights = test['weights']
 
     # Compute the Johansen dot product series with the estimated weights
-    johansen_basket = tst.weighted_series(df_data, weights)
+    basket = tst.weighted_series(df_data, weights)
 
-    # Fit the mean reversion on the whole basket series
-    mr_fit = mr.compute_mean_reversion_params(johansen_basket)
-    mr_level, mr_rate, half_life = mr_fit['MR Level'], mr_fit['MR Rate'], mr_fit['Half Life']
-    series_stdev = mr_fit['Stationary SD']
-    current_zscore = mr_fit['Z-Score']
-    current_level = johansen_basket.iloc[-1]
-    daily_hist_normal_vol = tst.last_daily_hist_normal_vol(johansen_basket)
-
-    if np.isnan(current_zscore):
+    # Mean reversion diagnostics on the basket
+    diag = mr.mean_reversion_diagnostics(basket)
+    zscore = diag['Z-Score']
+    if np.isnan(zscore):
         raise ValueError("Basket is not mean reverting: no level or z-score to trade on")
 
-    direction = -1 if current_zscore > 0 else 1  # Mean reversion: sell the basket when rich, else buy
-
-    res_sharpe = mr.compute_sharpe_ratio(mr_level, mr_rate, half_life, current_level,
-                                         daily_hist_normal_vol, direction)
-
-    sharpe_ratio_half_life = res_sharpe['Sharpe Ratio']
-
+    direction = -1 if zscore > 0 else 1  # Mean reversion: sell the basket when rich, else buy
+    sharpe_ratio = direction * diag['Long Sharpe']
     position_df, usd_amount = create_position(df_data, weights)
 
-    what_you_should_trade = [direction * n for n in position_df['market convention notional'].values]
-    what_you_should_trade_usd_amount = direction * usd_amount
-
-    rsi_14 = RSIIndicator(johansen_basket, 14).rsi().iloc[-1]
-
     if verbose:
-        print(' -------------------------------------------------------')
-        print(position_df)
-        print('USD_amount = ' + str(round(usd_amount, 4)))
-        print(' -------------------------------------------------------')
-        print('Pass trace test (5%) = ' + str(bool_trace_5pct))
-        print('Pass eigen test (5%) = ' + str(bool_eigen_5pct))
-        print('Pass trace test (10%) = ' + str(bool_trace_10pct))
-        print('Pass eigen test (10%) = ' + str(bool_eigen_10pct))
-        # series_johansen = coint_johansen(df_data, det_order, k_ar_diff)
-        series_johansen = test['_raw'] # Retrieve directly instead of re-running as previous code above
-        print(coint.trace_stats(series_johansen))
-        print(coint.eigen_stats(series_johansen))
-        print(' -------------------------------------------------------')
-        print('Half life = ' + str(round(half_life, 3)))
-        print('DF p-value = ' + str(round(mr_fit['DF p-value'], 8)))
-        print('Current zscore = ' + str(round(current_zscore, 3)))
-        print('SD Sharpe Ratio = ' + str(round(sharpe_ratio_half_life, 3)))
-        print('RSI 14 = ' + str(round(rsi_14, 3)))
-        print('Current level = ' + str(round(current_level, 3)))
-        print('1mio 1SD in USD = ' + str(round(1e6 * series_stdev, 0)))
-        print('Series stdev = ' + str(series_stdev))
-        print('MR level = ' + str(mr_level))
-        print('MR rate = ' + str(mr_rate))
+        _print_diagnostics(test, diag, sharpe_ratio, position_df, usd_amount)
 
-    rounded_weights = [round(w, 8) for w in weights]
+    return {'Half life': diag['Half Life'], 'Rounded weights': [round(w, 8) for w in weights],
+            'What you should trade': [round(direction*n, 4) for n in position_df['market convention notional'].values],
+            'What you should trade USD amount': direction * usd_amount,
+            'Current zscore': zscore,
+            'Trace (5%)': test['trace (5%)'], 'Eigen (5%)': test['eigen (5%)'],
+            'Trace (10%)': test['trace (10%)'], 'Eigen (10%)': test['eigen (10%)'],
+            'Johansen Series': basket, '1mio 1SD in USD': 1e6 * diag['Stationary SD'],
+            'PX_LAST' : [round(px, 4) for px in position_df['PX_LAST']],
+            'Series stdev': diag['Stationary SD'], 'MR level': diag['MR Level'],
+            'Half life Sharpe Ratio': sharpe_ratio, 'RSI 14': diag['RSI 14']}
 
-    # Round PX_LAST and what_you_should_trade to 4 decimal for easy printing
-    px_last = list(position_df['PX_LAST'].values)
-    what_you_should_trade = [round(w, 4) for w in what_you_should_trade]
-    px_last = [round(w, 4) for w in px_last]
 
-    return {'Half life': half_life, 'Rounded weights': rounded_weights,
-            'What you should trade': what_you_should_trade,
-            'What you should trade USD amount': what_you_should_trade_usd_amount,
-            'Current zscore': current_zscore,
-            'Trace (5%)': bool_trace_5pct, 'Eigen (5%)': bool_eigen_5pct,
-            'Trace (10%)': bool_trace_10pct, 'Eigen (10%)': bool_eigen_10pct,
-            'Johansen Series': johansen_basket, '1mio 1SD in USD': 1e6 * series_stdev,
-            'PX_LAST' : px_last, 'Series stdev': series_stdev, 'MR level': mr_level,
-            'Half life Sharpe Ratio': sharpe_ratio_half_life, 'RSI 14': rsi_14}
+def _print_diagnostics(test: dict, diag: dict, sharpe_ratio: float, position_df: pd.DataFrame,
+                       usd_amount: float) -> None:
+    """ Report of coint_diagnostics """
+    line = ' -------------------------------------------------------'
+    print(line)
+    print(position_df)
+    print('USD_amount = ' + str(round(usd_amount, 4)))
+    print(line)
+    for level in ('5%', '10%'):
+        for name in ('trace', 'eigen'):
+            print(f"Pass {name} test ({level}) = {test[f'{name} ({level})']}")
+    print(coint.trace_stats(test['_raw']))
+    print(coint.eigen_stats(test['_raw']))
+    print(line)
+    print(f"Half life = {round(diag['Half Life'], 3)}")
+    print(f"DF p-value = {round(diag['DF p-value'], 8)}")
+    print(f"Current zscore = {round(diag['Z-Score'], 3)}")
+    print(f"SD Sharpe Ratio = {round(sharpe_ratio, 3)}")
+    print(f"RSI 14 = {round(diag['RSI 14'], 3)}")
+    print(f"Current level = {round(diag['Level'], 3)}")
+    print(f"1mio 1SD in USD = {round(1e6 * diag['Stationary SD'], 0)}")
+    print(f"Series stdev = {diag['Stationary SD']}")
+    print(f"MR level = {diag['MR Level']}")
+    print(f"MR rate = {diag['MR Rate']}")

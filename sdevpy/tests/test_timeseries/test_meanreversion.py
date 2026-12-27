@@ -5,7 +5,7 @@ import statsmodels.api as sm
 from statsmodels.tsa.adfvalues import mackinnonp
 from statsmodels.tsa.stattools import adfuller
 from sdevpy.timeseries.meanreversion import (compute_mean_reversion_params, mr_expected_and_variance_change,
-    compute_sharpe_ratio, rolling_mean_reversion_params, df_pvalue)
+    compute_sharpe_ratio, rolling_mean_reversion_params, df_pvalue, mean_reversion_diagnostics)
 
 
 MR_LEVEL = 100.0
@@ -223,3 +223,33 @@ def test_mr_ev_matches_ar1_recursion(mr_rate):
     edx, vardx = mr_expected_and_variance_change(MR_LEVEL, mr_rate, 5, 90.0, NORMAL_VOL)
     assert edx == pytest.approx(dev + 10.0, rel=1e-12)
     assert vardx == pytest.approx(var, rel=1e-12)
+
+
+######### mean_reversion_diagnostics ##############################################################
+def test_mr_diagnostics():
+    """ The fit, plus the state at the last point. Long Sharpe: expected change over one half-life, which
+        is half the distance to the MR level, over its SD """
+    s = _make_ou_series(kappa=10.0)
+    fit, diag = compute_mean_reversion_params(s), mean_reversion_diagnostics(s)
+    assert {key: diag[key] for key in fit} == fit
+    assert set(diag) - set(fit) == {'Level', 'Long Sharpe', 'RSI 14'}
+    assert diag['Level'] == s.iloc[-1]
+    vol = s.diff().iloc[-15:].std()
+    sd = vol * np.sqrt(0.75 / (1.0 - (1.0 + fit['MR Rate']) ** 2))  # Decay of 1/2: variance factor 1 - 1/4
+    assert diag['Long Sharpe'] == pytest.approx(0.5 * (fit['MR Level'] - s.iloc[-1]) / sd, rel=1e-10)
+    assert 0.0 <= diag['RSI 14'] <= 100.0
+
+
+def test_mr_diagnostics_mirrored_series():
+    """ Rich instead of cheap: the z-score and the Sharpe of a long position change sign """
+    s = _make_ou_series(kappa=10.0)
+    diag, mirror = mean_reversion_diagnostics(s), mean_reversion_diagnostics(200.0 - s)
+    assert diag['Z-Score'] * diag['Long Sharpe'] < 0.0
+    for key in ('Z-Score', 'Long Sharpe'):
+        assert mirror[key] == pytest.approx(-diag[key], rel=1e-8)
+    assert mirror['RSI 14'] == pytest.approx(100.0 - diag['RSI 14'], rel=1e-8)
+
+
+def test_mr_diagnostics_not_mean_reverting():
+    diag = mean_reversion_diagnostics(pd.Series(1.01 ** np.arange(100.0)))
+    assert np.isnan(diag['Z-Score']) and np.isnan(diag['Long Sharpe'])

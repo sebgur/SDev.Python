@@ -51,7 +51,7 @@ def _run_diagnostics(diag_inputs, zscore, notionals=None, **kwargs):
          patch(f"{_MOD}.tst.last_daily_hist_normal_vol", return_value=0.002), \
          patch(f"{_MOD}.mr.compute_sharpe_ratio", return_value={'Sharpe Ratio': 1.5}), \
          patch(f"{_MOD}.create_position", return_value=(position_df, 50000.0)), \
-         patch(f"{_MOD}.RSIIndicator"):
+         patch(f"{_MOD}.mr.RSIIndicator"):
         return coint_diagnostics(test, df, verbose=False, **kwargs)
 
 

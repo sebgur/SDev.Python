@@ -29,7 +29,8 @@
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
-
+from ta.momentum import RSIIndicator
+from sdevpy.timeseries import timeseriestools as tst
 
 # MacKinnon (1994) p-value surface, DF test with constant, one series (statsmodels.tsa.adfvalues)
 _DF_C_SMALLP = (2.1659, 1.4412, 0.038269)
@@ -82,6 +83,19 @@ def compute_mean_reversion_params(s: pd.Series) -> dict[str, float]:
         raise ValueError(f"Expected at least 4 points to fit a mean reversion, got {len(s)}")
 
     return rolling_mean_reversion_params(s, len(s) - 1).iloc[-1].to_dict()
+
+
+def mean_reversion_diagnostics(s: pd.Series) -> dict:
+    """ State of a mean reverting series (e.g. a cointegrated basket) at its last point: keys of
+        compute_mean_reversion_params, plus Level (last value), Long Sharpe (expected change over one half-life
+        divided by its SD, for a long position: negative when the series is above its MR Level) and RSI 14.
+        No view on whether to trade. NaN where the fit is not stationary """
+    fit = compute_mean_reversion_params(s)
+    level = s.iloc[-1]
+    sharpe = compute_sharpe_ratio(fit['MR Level'], fit['MR Rate'], fit['Half Life'], level,
+                                  tst.last_daily_hist_normal_vol(s), direction=1)
+    return {**fit, 'Level': level, 'Long Sharpe': sharpe['Sharpe Ratio'],
+            'RSI 14': RSIIndicator(s, 14).rsi().iloc[-1]}
 
 
 def mr_expected_and_variance_change(mr_level, lambda_, time_in_days, current_level, normal_vol):
