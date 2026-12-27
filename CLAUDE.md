@@ -18,8 +18,8 @@ above: Claude may create and edit `.py` files there. Refer to them with project-
 
 ## Private notes
 `claude/notes/` is a link to a OneDrive folder shared across the user's machines, gitignored (never in GitHub).
-It holds the progress notes (`*_progress.md`, e.g. `backtesting_progress.md` for the strategy backtesting work),
-`known_bugs.md` and the qr notes. Read the relevant progress file at the start of related work and keep it updated.
+It holds the progress notes (`*_progress.md`, e.g. `backtesting_progress.md` for the strategy backtesting work)
+and `known_bugs.md`. Read the relevant progress file at the start of related work and keep it updated.
 Put any new private notes there, not elsewhere in `claude/`. If the link is missing on a machine, say so and point to
 its setup (Mac: `ln -s ~/Library/CloudStorage/OneDrive-Personal/Work/sdevpy-notes claude/notes`; Windows:
 `mklink /J claude\notes "%USERPROFILE%\OneDrive\Work\sdevpy-notes"`).
