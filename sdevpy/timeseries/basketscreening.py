@@ -18,7 +18,7 @@ def screen_baskets(prices: pd.DataFrame, sizes: Iterable[int], det_order: int=0,
             basket_prices = prices[list(assets)]
             test = coint.johansen_test(basket_prices, det_order, k_ar_diff)
             res, weights = test['_raw'], test['weights']
-            fit = mr.compute_mean_reversion_params(tst.weighted_series(basket_prices, weights))
+            fit = mr.compute_mean_reversion_params(tst.combine_series(basket_prices, weights=weights, name='Basket'))
             rows[assets] = {'Weights': weights, 'Trace': res.lr1[0], 'Trace Ratio': res.lr1[0] / res.cvt[0, 1],
                             'Eigen Ratio': res.lr2[0] / res.cvm[0, 1], 'Half Life': fit['Half Life']}
 

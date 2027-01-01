@@ -55,7 +55,7 @@ def coint_diagnostics(test: dict, df_data: pd.DataFrame, verbose: bool=True) -> 
     weights = test['weights']
 
     # Compute the Johansen dot product series with the estimated weights
-    basket = tst.weighted_series(df_data, weights)
+    basket = tst.combine_series(df_data, weights=weights, name='Basket')
 
     # Mean reversion diagnostics on the basket
     diag = mr.mean_reversion_diagnostics(basket)

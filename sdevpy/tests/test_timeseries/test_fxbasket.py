@@ -132,7 +132,7 @@ def fx_diagnostics():
 def test_coint_diagnostics_end_to_end(fx_diagnostics):
     df, test, res = fx_diagnostics
     pd.testing.assert_series_equal(res['Johansen Series'], pd.Series(df.values @ test['weights'], index=df.index,
-                                                                     name='Series'))
+                                                                     name='Basket'))
     assert res['Rounded weights'] == [round(w, 8) for w in test['weights']]
     assert res['Rounded weights'][0] == 1.0 and res['Rounded weights'][1] == pytest.approx(-1 / 0.006, rel=1e-2)
     assert res['PX_LAST'] == [round(df.iloc[-1, 0], 4), round(1 / df.iloc[-1, 1], 4)]  # JPY flipped to USDJPY

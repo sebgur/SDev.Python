@@ -49,7 +49,7 @@ print(coint.eigen_stats(johansen['_raw']).round(2))
 print("Weights: " + ", ".join(f"{t} {w:.4f}" for t, w in zip(tickers, weights, strict=True)))
 
 # Signal: z-score of the basket value against its rolling OU fit, filtered on the half-life
-basket = tst.weighted_series(prices, weights)
+basket = tst.combine_series(prices, weights=weights, name='Basket')
 ou = mr.rolling_mean_reversion_params(basket, window)
 zscore = ou['Z-Score'].where(ou['Half Life'] <= max_half_life)
 signal = signals.zscore_band(zscore, entry, exit)

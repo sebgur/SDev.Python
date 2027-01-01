@@ -4,7 +4,7 @@ import pytest
 import types
 import datetime as dt
 from zoneinfo import ZoneInfo
-from sdevpy.timeseries.timeseriestools import last_daily_hist_normal_vol, weighted_series
+from sdevpy.timeseries.timeseriestools import last_daily_hist_normal_vol, combine_series
 from sdevpy.conventions.repository import convention_repository
 from sdevpy.conventions.rateconventions import RFR_CURVES
 from sdevpy.timeseries.swaptimeseries import _discount_curve_id, swap_series
@@ -12,10 +12,10 @@ from sdevpy.rates import swaps
 from sdevpy.tests.test_rates.test_swaps import _sloped_curve
 
 
-def test_weighted_series_shape():
+def test_combine_series_weights():
     idx = pd.date_range('2024-01-01', periods=10, freq='B')
     df = pd.DataFrame({'A': np.ones(10), 'B': 2 * np.ones(10)}, index=idx)
-    s = weighted_series(df, [1.0, 0.5])
+    s = combine_series(df, weights=[1.0, 0.5])
     assert len(s) == 10
     assert np.allclose(s.values, 2.0)  # 1*1 + 0.5*2
 
@@ -211,3 +211,36 @@ def test_swap_series_live_missing_curves_raise(calib_repo):
         _run(calib_repo, *args, end_date='live', now=LIVE_NOW)
     with pytest.raises(ValueError, match=r"misses \['EUR.EURIBOR.6M'\]"):
         _run(calib_repo, *args, end_date='live', now=LIVE_NOW, live_curves={ESTR: _sloped_curve(LIVE_DATE, 0.0)})
+
+
+@pytest.fixture
+def curve_df():
+    """ Linear curve in tenor: 1Y=1, 2Y=2, 3Y=3, plus one NaN row """
+    idx = pd.date_range('2024-01-01', periods=4, freq='B')
+    df = pd.DataFrame({'1Y': [1.0] * 4, '2Y': [2.0] * 4, '3Y': [3.0] * 4}, index=idx)
+    df.iloc[3, 1] = np.nan
+    return df
+
+
+def test_combine_series_presets(curve_df):
+    spread = combine_series(curve_df, ['1Y', '3Y'], 'spread', scale=100.0)
+    assert np.allclose(spread, 200.0)
+    fly = combine_series(curve_df, ['1Y', '2Y', '3Y'], 'butterfly')
+    assert np.allclose(fly.iloc[:3], 0.0) and np.isnan(fly.iloc[3])  # NaN leg -> NaN
+    assert np.allclose(combine_series(curve_df, func='average').iloc[:3], 2.0)
+    assert np.allclose(combine_series(curve_df, func='max').iloc[:3], 3.0)
+    assert fly.name == 'butterfly(1Y,2Y,3Y)'
+
+
+def test_combine_series_callable(curve_df):
+    s = combine_series(curve_df, ['1Y', '3Y'], lambda d, k: k * d['3Y'] / d['1Y'], k=2.0, name='ratio')
+    assert np.allclose(s, 6.0) and s.name == 'ratio'
+
+
+@pytest.mark.parametrize('kwargs', [dict(columns=['1Y', '2Y'], func='butterfly'),
+                                    dict(columns=['1Y', '2Y'], weights=[1.0, 2.0, 3.0]),
+                                    dict(func='max', weights=[1.0, 1.0, 1.0]),
+                                    dict(func='unknown')])
+def test_combine_series_errors(curve_df, kwargs):
+    with pytest.raises(ValueError):
+        combine_series(curve_df, **kwargs)
