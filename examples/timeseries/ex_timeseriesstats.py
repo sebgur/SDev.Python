@@ -1,12 +1,15 @@
 from pathlib import Path
 import datetime as dt
+import pandas as pd
 from sdevpy.calibration.repository import CalibrationDataRepository
 from sdevpy.calibration.filesource import CalibrationDataFileSource
+from sdevpy.timeseries import timeseriestools as tst
 from sdevpy.timeseries import swaptimeseries as swapts
 
 
 ######################## TODO #####################################################################
 # * Make swap_series() receive dict "payload" that specifies a list of tenors per conv_id.
+# * Input pillars with the single string 1Yx2Y, so then there's a similar logic for the spreads?
 #   This way the input format can be generic rather than rectangular.
 # * Not sure how to use the 'now' input in swap_series(), needs to be clarified.
 
@@ -22,10 +25,28 @@ tenors = ['1Y', '5Y', '10Y', '2Y', '20Y']
 calib_repo = CalibrationDataRepository(CalibrationDataFileSource(root=Path.home() / "sdevpy" / "timeseries"))
 conv_ids = [conv_id] * len(tenors)
 df = swapts.swap_series(calib_repo, conv_ids, expiries, tenors, start_date, end_date)
+df = df.set_index('Date')
 print(df.head())
 
 # Calculate spreads, butterfly, and a generic function
-
+# Combine series: spreads, butterfly, custom weights, row-by-row functions
+ids = {f"{e + 'x' if e else ''}{t}": swapts.swap_series_id(conv_id, e, t)
+       for e, t in zip(expiries, tenors, strict=True)}  # '1Y', '5Y', '10Y', '3Yx2Y', '10Yx20Y'
+combos = pd.concat([
+    # Curve slope, 10Y minus 1Y, in bp
+    tst.combine_series(df, [ids['1Y'], ids['10Y']], 'spread', scale=100.0, name='1s10s'),
+    # Curvature, 2 x 5Y - 1Y - 10Y, in bp
+    tst.combine_series(df, [ids['1Y'], ids['5Y'], ids['10Y']], 'butterfly', scale=100.0, name='1s5s10s'),
+    # Custom weights on 4 series, in bp
+    tst.combine_series(df, [ids['1Y'], ids['5Y'], ids['10Y'], ids['10Yx20Y']], weights=[0.5, -1.0, 1.0, -0.5],
+                       scale=100.0, name='custom4'),
+    # Level: average of the spot rates, in %
+    tst.combine_series(df, [ids['1Y'], ids['5Y'], ids['10Y']], 'average', name='spot_avg'),
+    # Highest of the two forward rates, in %
+    tst.combine_series(df, [ids['3Yx2Y'], ids['10Yx20Y']], 'max', name='fwd_max'),
+], axis=1)
+print(combos.tail())
+print(combos.describe().round(2))
 
 # Calculate returns
 
