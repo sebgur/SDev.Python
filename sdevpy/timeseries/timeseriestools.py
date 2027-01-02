@@ -3,6 +3,9 @@ import pandas as pd
 from collections.abc import Callable, Sequence
 
 
+RETURN_METHODS = ('absolute', 'relative', 'log')
+
+
 def _fixed_weights(w: list[float]) -> Callable[[int], np.ndarray]:
     """ Weights builder for combinations with a fixed number of legs """
     def builder(n: int) -> np.ndarray:
@@ -61,3 +64,28 @@ def combine_series(df: pd.DataFrame, columns: Sequence[str]|None=None, func: str
 
     func_name = func if isinstance(func, str) else getattr(func, '__name__', 'func')
     return (scale * out).rename(name or f"{func_name}({','.join(data.columns)})")
+
+
+def compute_returns(data: pd.Series|pd.DataFrame, method: str='absolute', horizon: int=1, shift: float=0.0,
+                    overlapping: bool=True) -> pd.Series|pd.DataFrame:
+    """ Returns of data over `horizon` observations (rows, not calendar days), column by column.
+        method: 'absolute' x(t) - x(t-h), 'relative' x(t) / x(t-h) - 1, 'log' log(x(t) / x(t-h)).
+        shift: added to x for 'relative' and 'log' (shifted lognormal, for rates that can be negative).
+        overlapping=False keeps one observation every `horizon` rows, so returns don't overlap.
+        The first rows are NaN, and the index is kept """
+    if method not in RETURN_METHODS:
+        raise ValueError(f"Unknown method '{method}', expected one of {RETURN_METHODS}")
+    if horizon < 1:
+        raise ValueError(f"horizon must be >= 1, got {horizon}")
+
+    x = data if overlapping else data.iloc[::horizon]
+    lag = horizon if overlapping else 1
+    if method == 'absolute':
+        return x.diff(lag)
+
+    x = x + shift
+    if np.any(x.to_numpy() <= 0.0):
+        raise ValueError(f"'{method}' returns need x + shift > 0 everywhere, min is {np.nanmin(x.to_numpy())}")
+    ratio = x / x.shift(lag)
+    return ratio - 1.0 if method == 'relative' else np.log(ratio)
+

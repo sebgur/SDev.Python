@@ -5,6 +5,7 @@ import types
 import datetime as dt
 from zoneinfo import ZoneInfo
 from sdevpy.timeseries.timeseriestools import last_daily_hist_normal_vol, combine_series
+from sdevpy.timeseries.timeseriestools import compute_returns
 from sdevpy.conventions.repository import convention_repository
 from sdevpy.conventions.rateconventions import RFR_CURVES
 from sdevpy.timeseries.swaptimeseries import _discount_curve_id, swap_series
@@ -244,3 +245,43 @@ def test_combine_series_callable(curve_df):
 def test_combine_series_errors(curve_df, kwargs):
     with pytest.raises(ValueError):
         combine_series(curve_df, **kwargs)
+
+
+@pytest.fixture
+def prices():
+    idx = pd.date_range('2024-01-01', periods=11, freq='B')
+    return pd.DataFrame({'A': np.linspace(100.0, 110.0, 11), 'B': 2.0 ** np.arange(11)}, index=idx)
+
+
+def test_compute_returns_absolute(prices):
+    pd.testing.assert_frame_equal(compute_returns(prices), prices.diff())
+    pd.testing.assert_series_equal(compute_returns(prices['A'], horizon=3), prices['A'].diff(3))
+
+
+def test_compute_returns_relative_and_log(prices):
+    rel = compute_returns(prices['B'], method='relative')
+    assert np.allclose(rel.iloc[1:], 1.0) and np.isnan(rel.iloc[0])  # B doubles every row
+    log_1 = compute_returns(prices, method='log')
+    log_4 = compute_returns(prices, method='log', horizon=4)
+    assert np.allclose(log_4.iloc[4:], log_1.rolling(4).sum().iloc[4:])  # Log returns add up
+
+
+def test_compute_returns_non_overlapping(prices):
+    res = compute_returns(prices['A'], horizon=4, overlapping=False)
+    assert list(res.index) == list(prices.index[::4])  # ceil(11 / 4) = 3 rows
+    assert np.allclose(res.iloc[1:], 4.0)
+
+
+def test_compute_returns_shift():
+    rates = pd.Series([-0.5, -0.2, 0.1, 0.4])  # Negative rates, in %
+    with pytest.raises(ValueError, match="x \\+ shift > 0"):
+        compute_returns(rates, method='log')
+    res = compute_returns(rates, method='log', shift=3.0)
+    assert np.isclose(res.iloc[1], np.log(2.8 / 2.5))
+
+
+@pytest.mark.parametrize('kwargs, match', [(dict(method='unknown'), "Unknown method"),
+                                           (dict(horizon=0), "horizon must be >= 1")])
+def test_compute_returns_errors(prices, kwargs, match):
+    with pytest.raises(ValueError, match=match):
+        compute_returns(prices, **kwargs)

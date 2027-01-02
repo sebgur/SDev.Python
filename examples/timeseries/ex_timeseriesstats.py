@@ -48,8 +48,11 @@ combos = pd.concat([
 print(combos.tail())
 print(combos.describe().round(2))
 
-# Calculate returns
-
+# Calculate returns: absolute changes in bp
+rets_abs = tst.compute_returns(combos[['1s10s', '1s5s10s', 'custom4']])
+rets_log = tst.compute_returns(combos[['spot_avg', 'fwd_max']], method='log', shift=3.0)
+rets_weekly = tst.compute_returns(combos[['1s10s']], horizon=5, overlapping=False)
+print(pd.concat([rets_abs, rets_log], axis=1).dropna().describe().round(4))
 
 # Calculate statistics: should we do a version for the whole series
 # and a sliding window one?
