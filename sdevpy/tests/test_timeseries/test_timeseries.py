@@ -11,6 +11,7 @@ from sdevpy.conventions.rateconventions import RFR_CURVES
 from sdevpy.timeseries.swaptimeseries import _discount_curve_id, swap_series
 from sdevpy.rates import swaps
 from sdevpy.tests.test_rates.test_swaps import _sloped_curve
+from sdevpy.timeseries.swapcarry import aged_instruments, carry_roll_series, months_tenor, tenor_months
 
 
 def test_combine_series_weights():
@@ -285,3 +286,64 @@ def test_compute_returns_shift():
 def test_compute_returns_errors(prices, kwargs, match):
     with pytest.raises(ValueError, match=match):
         compute_returns(prices, **kwargs)
+
+
+@pytest.mark.parametrize('tenor, months', [('', 0), ('3M', 3), ('18M', 18), ('1Y6M', 18), ('10Y', 120)])
+def test_tenor_months(tenor, months):
+    assert tenor_months(tenor) == months
+
+
+@pytest.mark.parametrize('months, tenor', [(0, ''), (3, '3M'), (24, '2Y'), (117, '9Y9M')])
+def test_months_tenor(months, tenor):
+    assert months_tenor(months) == tenor
+
+
+@pytest.mark.parametrize('expiry, tenor, horizon, fwd, static', [
+    ('', '10Y', '3M', ('3M', '9Y9M'), ('', '9Y9M')),  # Spot: carry to the forward, roll down the curve
+    ('3Y', '2Y', '3M', ('3Y', '2Y'), ('2Y9M', '2Y')),  # Forward after the horizon: no carry
+    ('1M', '1Y', '3M', ('3M', '10M'), ('', '10M'))])  # Starts within the horizon
+def test_aged_instruments(expiry, tenor, horizon, fwd, static):
+    assert aged_instruments(expiry, tenor, horizon) == (fwd, static)
+
+
+@pytest.mark.parametrize('call, match', [(lambda: tenor_months('2W'), "positive Y/M tenor"),
+                                         (lambda: months_tenor(-1), "months >= 0"),
+                                         (lambda: aged_instruments('', '1Y', '1Y'), "end before the swap"),
+                                         (lambda: aged_instruments('', '1Y', ''), "must be > 0")])
+def test_carry_errors(call, match):
+    with pytest.raises(ValueError, match=match):
+        call()
+
+
+def _carry(repo, expiries, tenors, horizon='6M', **kwargs):
+    return carry_roll_series(repo, [SOFR_SWAP] * len(tenors), expiries, tenors, horizon, HIST_DATES[0],
+                             HIST_DATES[-1], now=NOT_LIVE_NOW, **kwargs)
+
+
+def test_carry_roll_values(calib_repo):
+    """ Spot 5Y received over 6M, against par_rate_unstacked """
+    res = _carry(calib_repo, [''], ['5Y'])
+    assert set(res) == {'Rate', 'Carry', 'Roll', 'Carry+Roll'}
+    now, left_fwd, left_static = (np.array(_reference(calib_repo, SOFR_SWAP, e, t, SOFR, SOFR, HIST_DATES))
+                                  for e, t in [('', '5Y'), ('6M', '4Y6M'), ('', '4Y6M')])
+    col = 'USD.SOFR.1D.SWAP^5Y'
+    np.testing.assert_allclose(res['Rate'][col], now, atol=1e-12)  # Exact schedules by default
+    np.testing.assert_allclose(res['Carry'][col], 100.0 * (left_fwd - now), atol=1e-10)
+    np.testing.assert_allclose(res['Roll'][col], 100.0 * (now - left_static), atol=1e-10)
+    np.testing.assert_allclose(res['Carry+Roll'][col], res['Carry'][col] + res['Roll'][col], atol=1e-12)
+    assert (res['Carry'][col] > 0.0).all() and (res['Roll'][col] > 0.0).all()  # Upward curve: receiver earns both
+
+
+def test_carry_forward_after_horizon(calib_repo):
+    """ A forward starting after the horizon has no carry: all of it is roll """
+    res = _carry(calib_repo, ['2Y'], ['5Y'])
+    col = 'USD.SOFR.1D.SWAP^2Yx5Y'
+    assert (res['Carry'][col] == 0.0).all() and (res['Roll'][col] > 0.0).all()
+    np.testing.assert_array_equal(res['Roll'][col], res['Carry+Roll'][col])
+
+
+def test_carry_float_cache_override(calib_repo):
+    """ float_cache can be overridden: 'shifted' reuses the first date's schedules, so differs on later dates """
+    exact, shifted = _carry(calib_repo, [''], ['5Y']), _carry(calib_repo, [''], ['5Y'], float_cache='shifted')
+    diff = (exact['Carry'] - shifted['Carry']).abs().iloc[:, 0]
+    assert diff.iloc[0] < 1e-10 and diff.max() > 1e-3

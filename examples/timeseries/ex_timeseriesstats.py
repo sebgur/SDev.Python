@@ -7,6 +7,7 @@ from sdevpy.timeseries import timeseriestools as tst
 from sdevpy.timeseries import swaptimeseries as swapts
 from sdevpy.timeseries import seriesstats as sst
 from sdevpy.timeseries import rvscanner as rvs
+from sdevpy.timeseries import swapcarry as swc
 
 
 ######################## TODO #####################################################################
@@ -14,6 +15,8 @@ from sdevpy.timeseries import rvscanner as rvs
 # * Input pillars with the single string 1Yx2Y, so then there's a similar logic for the spreads?
 #   This way the input format can be generic rather than rectangular.
 # * Not sure how to use the 'now' input in swap_series(), needs to be clarified.
+# * Check the last line of the summaries thing, to get the stats on the total window.
+#   Does it make sense, for speed, to implement a function that only does the last line?
 
 
 # Specify series to query
@@ -68,7 +71,15 @@ zs = sst.rolling_stats(combos['1s5s10s'], ['zscore', 'pct_rank', 'range_pos'], w
 vol = sst.rolling_stats(rets_abs['1s5s10s'], 'std', window=63)
 print(pd.concat([zs, vol], axis=1).dropna().tail())
 
-# RV scanner: state of each combination at the last date, sorted by |1Y z-score|
+# Carry + roll over 3M of each swap (receiver, bp), then of the combinations with the same weights
+cr = swc.carry_roll_series(calib_repo, conv_ids, expiries, tenors, '3M', start_date, end_date)
+c = cr['Carry+Roll']
+carry = pd.concat([tst.combine_series(c, [ids['1Y'], ids['10Y']], 'spread', name='1s10s'),
+                   tst.combine_series(c, [ids['1Y'], ids['5Y'], ids['10Y']], 'butterfly', name='1s5s10s'),
+                   tst.combine_series(c, [ids['1Y'], ids['5Y'], ids['10Y'], ids['10Yx20Y']],
+                                      weights=[0.5, -1.0, 1.0, -0.5], name='custom4')], axis=1)
+
+# RV scanner with carry, sorted by carry per unit of risk
 pd.set_option('display.width', 250)
-scanner = rvs.scan(combos[['1s10s', '1s5s10s', 'custom4']], sort_by='Z 252')
+scanner = rvs.scan(combos[['1s10s', '1s5s10s', 'custom4']], carry=carry, carry_horizon=0.25, sort_by='Carry/Risk')
 print(scanner.round(3).T)

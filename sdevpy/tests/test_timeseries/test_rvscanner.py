@@ -59,3 +59,16 @@ def test_scan_sort(levels):
 def test_scan_series_too_short(levels):
     with pytest.raises(ValueError, match="expected at least 253"):
         scan_series(levels['ou'].iloc[:200])
+
+
+def test_scan_carry(levels):
+    ramp = np.linspace(1.0, 2.0, len(levels))
+    carry = pd.DataFrame({col: ramp for col in levels.columns}, index=levels.index)
+    table = scan(levels, carry=carry, carry_horizon=0.25)
+    assert np.allclose(table['Carry'], 2.0)  # Value at the last date
+    assert np.allclose(table['Carry/Risk'], 2.0 / (table['Vol'] * 0.5))
+    assert list(table.columns).index('Carry') == list(table.columns).index('Vol') + 1
+    with pytest.raises(ValueError, match="carry misses"):
+        scan(levels, carry=carry[['ou']], carry_horizon=0.25)
+    with pytest.raises(ValueError, match="carry_horizon > 0"):
+        scan(levels, carry=carry)

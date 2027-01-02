@@ -6,6 +6,10 @@
     Columns, for each w in windows: Chg w = level - level w rows ago, Z w and Pct w = z-score and percentile rank
     of the last level against the last w levels.
     Vol: annualized vol of the last vol_window daily changes.
+    With carry (e.g. swapcarry Carry+Roll, in bp over carry_horizon years): Carry = its value at the last date, and
+    Carry/Risk = Carry / (Vol x sqrt(carry_horizon)), the carry over the horizon per unit of vol over the horizon.
+    From swapcarry, Carry is that of the position that gains when the level falls (receiver legs): Carry > 0 with
+    Z > 0 (rich) means that the carry and the reversion to the mean point the same way.
     Over the last mr_window rows (default: the longest window):
     * VR, VR z-stat and Hurst of the changes (seriesstats): VR < 1 and Hurst < 0.5 mean reverting.
     * OU fit of the levels (meanreversion.compute_mean_reversion_params): Half Life (rows), DF p-value, MR Level,
@@ -22,8 +26,12 @@ from sdevpy.timeseries import timeseriestools as tst
 
 
 def scan_series(s: pd.Series, windows: Sequence[int] = (63, 252), vol_window: int = 63, mr_window: int | None = None,
-                vr_horizon: int = 10, periods_per_year: float = 252.0) -> dict[str, float]:
-    """ Scanner row of one series of levels, at its last date. NaNs are dropped first. See the module docstring """
+                vr_horizon: int = 10, periods_per_year: float = 252.0, carry: pd.Series | None = None,
+                carry_horizon: float | None = None) -> dict[str, float]:
+    """ Scanner row of one series of levels, at its last date. NaNs are dropped first. carry: a series on the same
+        dates, in the units of the levels over carry_horizon (years, e.g. 0.25 for 3M). See the module docstring """
+    if carry is not None and (carry_horizon is None or carry_horizon <= 0.0):
+        raise ValueError(f"carry needs a carry_horizon > 0 in years, got {carry_horizon}")
     s = s.dropna()
     mr_window = max(windows) if mr_window is None else mr_window
     n_needed = max(*windows, vol_window, mr_window) + 1
@@ -38,6 +46,9 @@ def scan_series(s: pd.Series, windows: Sequence[int] = (63, 252), vol_window: in
 
     dx = tst.compute_returns(s).iloc[1:]
     row['Vol'] = sst.summary_stats(dx.iloc[-vol_window:], 'vol', periods_per_year=periods_per_year).iloc[0, 0]
+    if carry is not None:
+        row['Carry'] = carry.get(s.index[-1], np.nan)
+        row['Carry/Risk'] = row['Carry'] / (row['Vol'] * np.sqrt(carry_horizon))
     reg = sst.summary_stats(dx.iloc[-mr_window:], ['variance_ratio', 'vr_zstat', 'hurst'],
                             vr_horizon=vr_horizon).iloc[:, 0]
     fit = mr.compute_mean_reversion_params(s.iloc[-(mr_window + 1):])
@@ -46,11 +57,16 @@ def scan_series(s: pd.Series, windows: Sequence[int] = (63, 252), vol_window: in
                   'OU Z': fit['Z-Score'], 'MR per day': -fit['MR Rate'] * (fit['MR Level'] - level)}
 
 
-def scan(levels: pd.DataFrame, sort_by: str | None = None, **params) -> pd.DataFrame:
+def scan(levels: pd.DataFrame, sort_by: str | None = None, carry: pd.DataFrame | None = None,
+         **params) -> pd.DataFrame:
     """ Scanner table: one row per column of levels, one column per metric (see the module docstring).
         sort_by: a column, sorted by absolute value, largest first (e.g. 'Z 252'), NaNs last.
-        params: those of scan_series (windows, vol_window, mr_window, vr_horizon, periods_per_year) """
-    table = pd.DataFrame([scan_series(levels[col], **params) for col in levels.columns], index=levels.columns)
+        carry: one column per column of levels (same names), passed to scan_series with carry_horizon.
+        params: those of scan_series (windows, vol_window, mr_window, vr_horizon, periods_per_year, carry_horizon) """
+    if carry is not None and (missing := [col for col in levels.columns if col not in carry.columns]):
+        raise ValueError(f"carry misses the columns {missing}")
+    table = pd.DataFrame([scan_series(levels[col], carry=None if carry is None else carry[col], **params)
+                          for col in levels.columns], index=levels.columns)
     if sort_by is not None:
         if sort_by not in table.columns:
             raise ValueError(f"Unknown sort_by '{sort_by}', expected one of {list(table.columns)}")
