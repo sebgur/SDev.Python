@@ -130,6 +130,18 @@ def _check_params(lag: int, vr_horizon: int, hurst_lags: Sequence[int]) -> None:
         raise ValueError(f"hurst_lags must hold at least 2 distinct lags >= 1, got {hurst_lags}")
 
 
+def _window_of(window: int | None, halflife: float | None, min_periods: int | None) -> WindowOf:
+    """ Window builder: rolling (window=int), expanding (window=None) or exponentially weighted (halflife) """
+    kwargs = {} if min_periods is None else {'min_periods': min_periods}
+    if halflife is not None:
+        if window is not None:
+            raise ValueError("window and halflife are exclusive")
+        return partial(pd.Series.ewm, halflife=halflife, **kwargs)
+    if window is None:
+        return partial(pd.Series.expanding, **kwargs)
+    return partial(pd.Series.rolling, window=window, **kwargs)
+
+
 def rolling_stats(s: pd.Series, metrics: str | Sequence[str] | None = None, window: int | None = None,
                   halflife: float | None = None, min_periods: int | None = None, periods_per_year: float = 252.0,
                   lag: int = 1, vr_horizon: int = 5, hurst_lags: Sequence[int] = (1, 2, 4, 8, 16)) -> pd.DataFrame:
@@ -139,17 +151,7 @@ def rolling_stats(s: pd.Series, metrics: str | Sequence[str] | None = None, wind
         vr_horizon: variance_ratio and vr_zstat. hurst_lags: hurst. See the module docstring for the conventions """
     metrics = _check_metrics(metrics, ewm=halflife is not None)
     _check_params(lag, vr_horizon, hurst_lags)
-    kwargs = {} if min_periods is None else {'min_periods': min_periods}
-    win_of: WindowOf
-    if halflife is not None:
-        if window is not None:
-            raise ValueError("window and halflife are exclusive")
-        win_of = partial(pd.Series.ewm, halflife=halflife, **kwargs)
-    elif window is None:
-        win_of = partial(pd.Series.expanding, **kwargs)
-    else:
-        win_of = partial(pd.Series.rolling, window=window, **kwargs)
-
+    win_of = _window_of(window, halflife, min_periods)
     params = dict(periods_per_year=periods_per_year, lag=lag, vr_horizon=vr_horizon, hurst_lags=hurst_lags)
     return pd.DataFrame({m: METRICS[m](s, win_of, **params) for m in metrics}, index=s.index)
 
@@ -170,3 +172,63 @@ def summary_stats(data: pd.Series | pd.DataFrame, metrics: str | Sequence[str] |
         out[col] = rolling_stats(s, metrics, **params).iloc[-1]
 
     return pd.DataFrame(out)
+
+
+def rolling_corr(y: pd.Series, x: pd.Series | pd.DataFrame, window: int | None = None,
+                 halflife: float | None = None, min_periods: int | None = None) -> pd.DataFrame:
+    """ Correlation of y with each column of x through time, without look-ahead, same windows as rolling_stats.
+        Pairwise: each correlation uses the dates where y and that column are both defined. Index of y """
+    xs = x.to_frame() if isinstance(x, pd.Series) else x
+    win_of = _window_of(window, halflife, min_periods)
+    return pd.DataFrame({col: win_of(y).corr(xs[col]) for col in xs.columns}, index=y.index)
+
+
+def rolling_regression(y: pd.Series, x: pd.Series | pd.DataFrame, window: int | None = None,
+                       halflife: float | None = None, min_periods: int | None = None,
+                       fit_lag: int = 0) -> pd.DataFrame:
+    """ OLS of y on the columns of x, with a constant, through time and without look-ahead: the fit at t uses the
+        window ending at t (same windows as rolling_stats). Dates where y or any x is NaN are left out of the fit,
+        and their output rows are NaN.
+        Columns: alpha, beta_<col> for each column of x, r2, resid_std, fitted = alpha + sum(beta x),
+        resid = y - fitted and resid_zscore = resid / resid_std.
+        resid_std is the std of the in-window residuals with ddof=1 (not n - k - 1), from the moments:
+        sqrt(Var(y) - beta' Cov(x, y)). NaN where Cov(x, x) is singular (e.g. a constant or collinear x).
+        fit_lag=1: the fit from the previous date is used for fitted, resid and resid_zscore (out of sample, today's
+        move against yesterday's model). With one x, beta is the hedge ratio: regress changes for a hedge,
+        levels for a fair value """
+    if fit_lag < 0:
+        raise ValueError(f"fit_lag must be >= 0, got {fit_lag}")
+    xs = x.to_frame() if isinstance(x, pd.Series) else x
+    data = pd.concat([y, xs], axis=1)
+    d = data[data.notna().all(axis=1)]
+    yy, xcols = d.iloc[:, 0], [d.iloc[:, i + 1] for i in range(xs.shape[1])]
+    win_of = _window_of(window, halflife, min_periods)
+
+    # Window moments: Cov(x, x) (n, k, k), Cov(x, y) (n, k), means and Var(y)
+    n, k = len(d), len(xcols)
+    cxx, cxy = np.empty((n, k, k)), np.empty((n, k))
+    for i in range(k):
+        cxy[:, i] = win_of(xcols[i]).cov(yy)
+        for j in range(i + 1):
+            cxx[:, i, j] = cxx[:, j, i] = win_of(xcols[i]).cov(xcols[j])
+    mean_x = np.column_stack([win_of(c).mean() for c in xcols])
+    mean_y, var_y = win_of(yy).mean().to_numpy(), win_of(yy).var().to_numpy()
+
+    # Batched solve of Cov(x, x) beta = Cov(x, y), where the moments are defined and Cov(x, x) invertible
+    beta = np.full((n, k), np.nan)
+    ok = np.isfinite(cxx).all(axis=(1, 2)) & np.isfinite(cxy).all(axis=1)
+    if ok.any():
+        ok[ok] = np.linalg.cond(cxx[ok]) < 1e12
+        beta[ok] = np.linalg.solve(cxx[ok], cxy[ok][..., None])[..., 0]
+    explained = (beta * cxy).sum(axis=1)
+    with np.errstate(invalid='ignore', divide='ignore'):
+        r2 = np.where(var_y > 0.0, explained / var_y, np.nan)
+    resid_std = np.sqrt(np.maximum(var_y - explained, 0.0))
+
+    names = [f"beta_{c}" for c in xs.columns]
+    params = pd.DataFrame({'alpha': mean_y - (beta * mean_x).sum(axis=1), **dict(zip(names, beta.T, strict=True)),
+                           'r2': r2, 'resid_std': resid_std}, index=d.index).shift(fit_lag)
+    fitted = params['alpha'] + sum(params[b] * c for b, c in zip(names, xcols, strict=True))
+    resid = yy - fitted
+    out = params.assign(fitted=fitted, resid=resid, resid_zscore=resid / params['resid_std'].where(lambda v: v > 0.0))
+    return out.reindex(data.index)

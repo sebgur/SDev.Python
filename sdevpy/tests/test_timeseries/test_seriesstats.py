@@ -2,7 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import stats as sps
-from sdevpy.timeseries.seriesstats import rolling_stats, summary_stats, halflife_from_decay
+from sdevpy.timeseries.seriesstats import (rolling_stats, summary_stats, halflife_from_decay,
+ rolling_corr, rolling_regression)
 
 
 @pytest.fixture
@@ -162,3 +163,94 @@ def test_change_metrics_errors(iid, kwargs, match):
 def test_halflife_from_decay_errors():
     with pytest.raises(ValueError, match="decay must be"):
         halflife_from_decay(1.0)
+
+
+@pytest.fixture
+def factors():
+    """ y = 1 + 2 level - 0.5 slope + noise, 500 business days, with a NaN in y and one in slope """
+    rng = np.random.default_rng(7)
+    idx = pd.date_range('2022-01-03', periods=500, freq='B')
+    x = pd.DataFrame({'level': rng.standard_normal(500).cumsum(), 'slope': rng.standard_normal(500)}, index=idx)
+    y = (1.0 + 2.0 * x['level'] - 0.5 * x['slope'] + 0.1 * rng.standard_normal(500)).rename('fly')
+    y.iloc[100], x.iloc[200, 1] = np.nan, np.nan
+    return y, x
+
+
+def _ols(y: pd.Series, x: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+    """ Reference OLS with a constant: coefficients [alpha, betas] and residuals """
+    a = np.column_stack([np.ones(len(x)), x.to_numpy()])
+    coef = np.linalg.lstsq(a, y.to_numpy(), rcond=None)[0]
+    return coef, y.to_numpy() - a @ coef
+
+
+def test_regression_matches_lstsq(factors):
+    y, x = factors
+    res = rolling_regression(y, x, window=60)
+    d = pd.concat([y, x], axis=1).dropna().iloc[-60:]
+    coef, resid = _ols(d['fly'], d[['level', 'slope']])
+    last = res.iloc[-1]
+    assert np.allclose([last['alpha'], last['beta_level'], last['beta_slope']], coef)
+    assert np.isclose(last['resid'], resid[-1])
+    assert np.isclose(last['resid_std'], resid.std(ddof=1))  # In-window residuals, ddof=1
+    assert np.isclose(last['r2'], 1.0 - resid.var() / d['fly'].var())
+    assert np.isclose(last['resid_zscore'], resid[-1] / resid.std(ddof=1))
+
+
+def test_regression_nan_rows_and_no_lookahead(factors):
+    y, x = factors
+    res = rolling_regression(y, x, window=60)
+    assert res.index.equals(y.index)
+    assert res.iloc[[100, 200]].isna().all().all()  # NaN in y or in x: no fit, NaN row
+    assert res.iloc[:59].isna().all().all() and res.iloc[59:100].notna().all().all()
+    cut = rolling_regression(y.iloc[:300], x.iloc[:300], window=60)
+    pd.testing.assert_frame_equal(res.iloc[:300], cut)
+
+
+def test_regression_fit_lag(factors):
+    y, x = factors
+    res, lagged = rolling_regression(y, x, window=60), rolling_regression(y, x, window=60, fit_lag=1)
+    pd.testing.assert_series_equal(lagged['beta_level'].iloc[61:99], res['beta_level'].iloc[60:98],
+                                   check_index=False)
+    t = 80  # Out of sample: today's x with yesterday's fit
+    expected = res['alpha'].iloc[t - 1] + res['beta_level'].iloc[t - 1] * x['level'].iloc[t] \
+        + res['beta_slope'].iloc[t - 1] * x['slope'].iloc[t]
+    assert np.isclose(lagged['fitted'].iloc[t], expected)
+
+
+def test_univariate_beta_and_corr(factors):
+    """ One x: beta = Cov(x, y) / Var(x), the hedge ratio. Same for expanding and EWM windows """
+    y, x = factors
+    y, lvl = y.dropna(), x['level'].reindex(y.dropna().index)
+    for kwargs in (dict(window=60), dict(), dict(halflife=20.0)):
+        res = rolling_regression(y, lvl, **kwargs)
+        win = y.rolling(60) if 'window' in kwargs else (y.ewm(halflife=20.0) if kwargs else y.expanding())
+        lwin = lvl.rolling(60) if 'window' in kwargs else (lvl.ewm(halflife=20.0) if kwargs else lvl.expanding())
+        assert np.allclose(res['beta_level'], win.cov(lvl) / lwin.var(), equal_nan=True)
+        corr = rolling_corr(y, lvl, **kwargs)['level']
+        assert np.allclose(res['r2'], corr**2, equal_nan=True)  # One x: R2 = corr^2
+
+
+def test_rolling_corr_columns(factors):
+    y, x = factors
+    res = rolling_corr(y, x, window=60)
+    assert list(res.columns) == ['level', 'slope'] and res.index.equals(y.index)
+    w = pd.concat([y, x['slope']], axis=1).iloc[-60:].dropna()
+    assert np.isclose(res['slope'].iloc[-1], w['fly'].corr(w['slope']))
+
+
+def test_regression_singular():
+    """ Constant or collinear x: NaN betas, not an error or garbage """
+    idx = pd.date_range('2022-01-03', periods=50, freq='B')
+    y = pd.Series(np.arange(50.0), index=idx)
+    const = rolling_regression(y, pd.Series(1.0, index=idx, name='c'), window=20)
+    assert const['beta_c'].isna().all() and const['resid_zscore'].isna().all()
+    collinear = pd.DataFrame({'a': np.sin(np.arange(50.0)), 'b': 2.0 * np.sin(np.arange(50.0))}, index=idx)
+    assert rolling_regression(y, collinear, window=20)[['beta_a', 'beta_b']].isna().all().all()
+
+
+def test_regression_errors(factors):
+    y, x = factors
+    with pytest.raises(ValueError, match="fit_lag must be"):
+        rolling_regression(y, x, fit_lag=-1)
+    with pytest.raises(ValueError, match="exclusive"):
+        rolling_corr(y, x, window=10, halflife=5.0)

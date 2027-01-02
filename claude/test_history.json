@@ -1432,5 +1432,21 @@
   "missing": 24,
   "coverage_pct": 99.77,
   "runtime_s": 19.0
+ },
+ {
+  "timestamp": "2027-01-02T11:45:35",
+  "commit": "e4c4c42+dirty",
+  "machine": "Sebastiens-MacBook-Pro",
+  "tf_tests": false,
+  "tests": 2673,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "xfailed": 34,
+  "passed": 2639,
+  "statements": 10386,
+  "missing": 24,
+  "coverage_pct": 99.77,
+  "runtime_s": 18.6
  }
 ]
