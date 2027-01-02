@@ -6,6 +6,7 @@ from sdevpy.calibration.filesource import CalibrationDataFileSource
 from sdevpy.timeseries import timeseriestools as tst
 from sdevpy.timeseries import swaptimeseries as swapts
 from sdevpy.timeseries import seriesstats as sst
+from sdevpy.timeseries import rvscanner as rvs
 
 
 ######################## TODO #####################################################################
@@ -66,3 +67,8 @@ print(sst.summary_stats(combos).round(4))
 zs = sst.rolling_stats(combos['1s5s10s'], ['zscore', 'pct_rank', 'range_pos'], window=252)
 vol = sst.rolling_stats(rets_abs['1s5s10s'], 'std', window=63)
 print(pd.concat([zs, vol], axis=1).dropna().tail())
+
+# RV scanner: state of each combination at the last date, sorted by |1Y z-score|
+pd.set_option('display.width', 250)
+scanner = rvs.scan(combos[['1s10s', '1s5s10s', 'custom4']], sort_by='Z 252')
+print(scanner.round(3).T)
