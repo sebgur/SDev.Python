@@ -5,6 +5,7 @@ from sdevpy.calibration.repository import CalibrationDataRepository
 from sdevpy.calibration.filesource import CalibrationDataFileSource
 from sdevpy.timeseries import timeseriestools as tst
 from sdevpy.timeseries import swaptimeseries as swapts
+from sdevpy.timeseries import seriesstats as sst
 
 
 ######################## TODO #####################################################################
@@ -54,5 +55,14 @@ rets_log = tst.compute_returns(combos[['spot_avg', 'fwd_max']], method='log', sh
 rets_weekly = tst.compute_returns(combos[['1s10s']], horizon=5, overlapping=False)
 print(pd.concat([rets_abs, rets_log], axis=1).dropna().describe().round(4))
 
-# Calculate statistics: should we do a version for the whole series
-# and a sliding window one?
+#### Calculate statistics ####
+# Whole-sample statistics of the daily changes
+print(sst.summary_stats(pd.concat([rets_abs, rets_log], axis=1)).round(3))
+
+# Whole-sample statistics of the levels: zscore, pct_rank and range_pos are those of the last point
+print(sst.summary_stats(combos).round(4))
+
+# Rolling: 1Y z-score, percentile rank and range position of the butterfly, and 3M vol of its daily changes
+zs = sst.rolling_stats(combos['1s5s10s'], ['zscore', 'pct_rank', 'range_pos'], window=252)
+vol = sst.rolling_stats(rets_abs['1s5s10s'], 'std', window=63)
+print(pd.concat([zs, vol], axis=1).dropna().tail())
